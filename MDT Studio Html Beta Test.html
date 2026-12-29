@@ -1,0 +1,3954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MDT Studio</title>
+<style>
+  :root{
+    --chrome:#f0f0f0; --chrome-border:#d6d6d6; --text:#1e1e1e; --muted:#6e6e6e;
+    --sel:#cde4f7; --sel-border:#99c4e8; --hover:#eaf3fc; --accent:#0a66c2;
+    --tree-bg:#ffffff; --dialog-shadow:0 6px 24px rgba(0,0,0,.28);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font:13px/1.4 "Segoe UI","Helvetica Neue",Arial,"Noto Sans SC",sans-serif;
+    color:var(--text); background:var(--chrome);
+    display:flex; flex-direction:column; overflow:hidden;
+    -webkit-user-select:none; user-select:none;
+  }
+
+  /* ---------- title strip + menubar ---------- */
+  #titlestrip{
+    background:linear-gradient(#fdfdfd,#ececec); border-bottom:1px solid var(--chrome-border);
+    padding:6px 12px 4px; display:flex; align-items:baseline; gap:10px;
+  }
+  #titlestrip .app{font-size:15px; font-weight:600; letter-spacing:.2px}
+  #titlestrip .doc{font-size:12px; color:var(--muted); margin-left:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:45%}
+  #menubar{
+    background:var(--chrome); border-bottom:1px solid var(--chrome-border);
+    display:flex; align-items:stretch; padding:0 4px; position:relative; z-index:30;
+  }
+  .menu-item{padding:4px 11px; cursor:default; border-radius:3px; margin:2px 1px}
+  .menu-item:hover, .menu-item.open{background:#d8eafc}
+
+  #dropdown{
+    position:absolute; background:#fff; border:1px solid #c9c9c9; border-radius:4px;
+    box-shadow:var(--dialog-shadow); min-width:230px; padding:4px; z-index:100; display:none;
+  }
+  .dd-item{padding:5px 24px 5px 26px; position:relative; cursor:default; white-space:nowrap; display:flex; gap:24px; align-items:center}
+  .dd-item .lbl{flex:1}
+  .dd-item .key{color:var(--muted); font-size:11px; margin-left:auto; padding-left:18px}
+  .dd-item:hover{background:#e2effc}
+  .dd-item.disabled{color:#a6a6a6}
+  .dd-item.disabled:hover{background:transparent}
+  .dd-sep{height:1px; background:#e4e4e4; margin:4px 2px}
+
+  /* ---------- toolbar ---------- */
+  #toolbar{
+    background:var(--chrome); border-bottom:1px solid var(--chrome-border);
+    display:flex; gap:4px; padding:4px 8px; align-items:center;
+  }
+  .tb-btn{
+    border:1px solid transparent; background:transparent; color:var(--text);
+    padding:3px 9px; border-radius:3px; cursor:pointer; font:inherit; font-size:12px;
+  }
+  .tb-btn:hover{background:#e2effc; border-color:#b5d7f2}
+  .tb-btn:active{background:#cde4f7}
+  .tb-btn:disabled{color:#a8a8a8; background:transparent; border-color:transparent; cursor:default}
+  .tb-sep{width:1px; height:18px; background:#d9d9d9; margin:0 4px}
+
+  /* ---------- main area ---------- */
+  #main{flex:1; position:relative; overflow:hidden; background:var(--tree-bg)}
+  #tree{position:absolute; inset:0; overflow:auto; outline:none; padding:4px 0 40px}
+  #welcome{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px; background:var(--tree-bg); text-align:center; padding:24px;
+  }
+  #welcome h1{font-size:26px; font-weight:600; margin:0}
+  #welcome .tag{color:var(--muted); margin:0 0 10px}
+  #welcome .btn{
+    font:inherit; font-size:14px; padding:7px 22px; border:1px solid #adadad; border-radius:3px;
+    background:linear-gradient(#fdfdfd,#f1f1f1); cursor:pointer;
+  }
+  #welcome .btn:hover{background:#e5f1fb; border-color:#0078d7}
+  #welcome .formats{color:var(--muted); font-size:12px; max-width:520px; margin-top:14px}
+  #welcome .kbd-hint{color:#9a9a9a; font-size:11px}
+
+  /* ---------- tree rows ---------- */
+  .row{display:flex; align-items:center; height:23px; white-space:nowrap; cursor:default; padding-right:10px}
+  .row:hover{background:var(--hover)}
+  .row.selected{background:var(--sel); outline:1px solid var(--sel-border); outline-offset:-1px}
+  .twisty{
+    width:18px; height:18px; margin:0 1px 0 2px; flex:none; position:relative; border-radius:3px;
+  }
+  .twisty::before{
+    content:""; position:absolute; left:6px; top:6px;
+    border:5px solid transparent; border-left:7px solid #7d8b99; border-right:0;
+    transform:rotate(0deg); transform-origin:3px 2.5px; transition:transform .06s linear;
+  }
+  .twisty.open::before{transform:rotate(45deg); left:5px; top:7px}
+  .twisty.leaf::before{display:none}
+  .icon{
+    flex:none; width:22px; height:16px; margin-right:5px; border-radius:3px;
+    font-size:9px; font-weight:700; color:#fff; display:flex; align-items:center; justify-content:center;
+    letter-spacing:.2px;
+  }
+  .icon.file{background:#5b6b7a; font-size:8px}
+  .name{font-weight:600; margin-right:8px; overflow:hidden; text-overflow:ellipsis; max-width:46vw}
+  .row.plain .name{font-weight:400}
+  .name.idx{color:#9aa7b4; font-weight:400; font-size:11px}
+  .val{color:var(--muted); overflow:hidden; text-overflow:ellipsis; max-width:44vw}
+  .filemeta{color:#9aa7b4; font-size:11px; margin-left:8px}
+  .moddot{color:#c77800; font-weight:700; margin-right:4px}
+  .row .inline-edit{
+    font:inherit; border:1px solid #0078d7; padding:0 4px; height:20px; min-width:120px; border-radius:2px;
+    -webkit-user-select:text; user-select:text;
+  }
+  .row .inline-edit.bad{border-color:#d13438; background:#fdf3f4}
+  .edit-err{color:#c22; font-size:11px}
+
+  /* ---------- status bar ---------- */
+  #statusbar{
+    background:var(--chrome); border-top:1px solid var(--chrome-border);
+    display:flex; gap:6px; padding:3px 10px; font-size:12px; color:#444; align-items:center;
+  }
+  #status-msg{flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+  #status-path{color:var(--muted); max-width:40%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+  .panel{border:1px solid #d9d9d9; border-radius:2px; padding:1px 8px; background:#fafafa}
+
+  /* ---------- context menu ---------- */
+  #ctxmenu{
+    position:absolute; background:#fff; border:1px solid #c9c9c9; border-radius:4px;
+    box-shadow:var(--dialog-shadow); min-width:210px; padding:4px; z-index:120; display:none;
+  }
+  #drop-overlay{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(10,102,194,.12); border:2px dashed var(--accent); z-index:200; pointer-events:none;
+    font-size:18px; color:var(--accent); font-weight:600;
+  }
+
+  /* ---------- dialogs ---------- */
+  #overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.25); z-index:300;
+    display:none; align-items:flex-start; justify-content:center; padding-top:9vh;
+  }
+  #overlay.show{display:flex}
+  .dialog{
+    background:#fff; border:1px solid #b9b9b9; border-radius:5px; box-shadow:var(--dialog-shadow);
+    min-width:420px; max-width:min(680px,92vw); max-height:76vh; display:flex; flex-direction:column;
+  }
+  .dialog-title{
+    background:linear-gradient(#fdfdfd,#ececec); border-bottom:1px solid #dcdcdc;
+    padding:8px 12px; font-weight:600; display:flex; align-items:center;
+  }
+  .dialog-title .x{margin-left:auto; cursor:pointer; color:#888; padding:0 6px; font-size:15px}
+  .dialog-title .x:hover{color:#c22}
+  .dialog-body{padding:14px 16px; overflow:auto; -webkit-user-select:text; user-select:text}
+  .dialog-foot{padding:10px 16px 14px; display:flex; gap:8px; justify-content:flex-end}
+  .dialog label{display:block; margin:10px 0 4px; font-weight:600; font-size:12px}
+  .dialog input[type=text], .dialog select, .dialog textarea{
+    width:100%; font:inherit; padding:5px 8px; border:1px solid #b9b9b9; border-radius:3px;
+    -webkit-user-select:text; user-select:text; background:#fff; color:var(--text);
+  }
+  .dialog input:focus, .dialog select:focus{outline:none; border-color:#0078d7}
+  .dialog.wide{width:min(1040px,94vw)}
+  .dialog .code-path{font-size:12px; color:var(--muted); margin-bottom:8px; word-break:break-all}
+  .dialog .code-path .code-meta{color:#9aa7b4; font-weight:400}
+  /* colored code editor: highlight layer under a transparent-text textarea */
+  .dialog .code-wrap{
+    position:relative; height:52vh; min-height:220px; border:1px solid #b9b9b9; border-radius:3px;
+    background:#fff; overflow:hidden;
+  }
+  .dialog pre.code-hl{
+    position:absolute; inset:0; margin:0; overflow:hidden; pointer-events:none;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+    font-size:12px; line-height:1.5; padding:5px 8px; white-space:pre; tab-size:4;
+    color:var(--text);
+  }
+  .dialog textarea.code-edit{
+    position:absolute; inset:0; width:100%; height:100%; margin:0; border:0; outline:none;
+    background:transparent; color:transparent; caret-color:#1e1e1e; resize:none; overflow:auto;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+    font-size:12px; line-height:1.5; padding:5px 8px; white-space:pre; tab-size:4;
+  }
+  .dialog textarea.code-edit::selection{background:rgba(51,144,255,.30); color:transparent}
+  .dialog textarea.code-edit.plain{color:var(--text)}
+  .tok-k{color:#0a66c2; font-weight:600}
+  .tok-s{color:#a31515}
+  .tok-n{color:#098658}
+  .tok-b{color:#0000d6}
+  .tok-c{color:#6a9955; font-style:italic}
+  .tok-p{color:#7a7a7a}
+  .tok-f{color:#795e26; font-weight:600}
+  .tok-sel{color:#af00db}
+  .dialog .tpl-preview{
+    font-family:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+    font-size:12px; white-space:pre; height:9.5em; resize:vertical;
+  }
+  /* image editor */
+  .img-stage{
+    background:linear-gradient(45deg,#e9e9e9 25%,transparent 25%,transparent 75%,#e9e9e9 75%) 0 0/16px 16px,
+      linear-gradient(45deg,#e9e9e9 25%,transparent 25%,transparent 75%,#e9e9e9 75%) 8px 8px/16px 16px,#fff;
+    border:1px solid #c9c9c9; border-radius:3px; padding:14px; display:flex; justify-content:center;
+  }
+  #img-canvas{image-rendering:pixelated; box-shadow:0 1px 4px rgba(0,0,0,.18)}
+  .img-info{color:var(--muted); font-size:12px; margin-top:8px}
+  .img-tools{display:flex; flex-wrap:wrap; gap:5px; margin-top:8px}
+  .tool-btn{padding:4px 10px; font-size:12px}
+  .btn{
+    font:inherit; padding:5px 18px; border:1px solid #adadad; border-radius:3px;
+    background:linear-gradient(#fdfdfd,#f1f1f1); cursor:pointer;
+  }
+  .btn:hover{background:#e5f1fb; border-color:#0078d7}
+  .btn.primary{background:linear-gradient(#3d8fd6,#2a72b6); border-color:#1f5e9c; color:#fff}
+  .btn.primary:hover{background:linear-gradient(#4a9bdf,#2f79bd)}
+  .btn:disabled{color:#a8a8a8; cursor:default; background:#f1f1f1; border-color:#d0d0d0}
+  .err-text{color:#c22; font-size:12px; min-height:16px; margin-top:8px}
+
+  /* type picker grid in Add dialog */
+  .typegrid{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:4px}
+  .typecell{
+    border:1px solid #c9c9c9; border-radius:3px; padding:6px 4px; display:flex; align-items:center; gap:6px;
+    cursor:pointer; background:#fbfbfb; font-size:12px;
+  }
+  .typecell:hover{background:#eef6fd}
+  .typecell.sel{border-color:#0078d7; background:#e2effc; box-shadow:inset 0 0 0 1px #0078d7}
+  .typecell .icon{width:20px}
+
+  table.shcuts{border-collapse:collapse; width:100%}
+  table.shcuts td{padding:4px 10px; border-bottom:1px solid #eee}
+  table.shcuts td:first-child{font-weight:600; width:140px; white-space:nowrap}
+  kbd{background:#f3f3f3; border:1px solid #ccc; border-bottom-width:2px; border-radius:3px; padding:0 5px; font:11px "Segoe UI",sans-serif}
+
+  #tree::-webkit-scrollbar{width:12px;height:12px}
+  #tree::-webkit-scrollbar-thumb{background:#c5c5c5;border-radius:6px;border:3px solid #fff}
+  #tree::-webkit-scrollbar-thumb:hover{background:#a8a8a8}
+</style>
+</head>
+<body>
+  <div id="titlestrip">
+    <span class="app">MDT Studio</span>
+    <span class="doc" id="doc-title"></span>
+  </div>
+  <div id="menubar"></div>
+  <div id="toolbar"></div>
+  <div id="main">
+    <div id="welcome">
+      <h1>MDT Studio</h1>
+      <p class="tag">A browser-based editor for Minecraft NBT data</p>
+      <button class="btn" id="welcome-open">Open file(s)&hellip;</button>
+      <p class="formats">
+        Open <b>.nbt</b>, <b>.dat</b>, <b>.dat_old</b>, <b>.schem</b>, <b>.schematic</b>, <b>.litematic</b>,
+        <b>.snbt</b>, region files (<b>.mca</b> / <b>.mcr</b>) and <b>.jar</b> / <b>.zip</b> archives.<br>
+        Code files (.json, .mcfunction, .toml, .properties&hellip;) open in a <b>colored code editor</b>,
+        images (.png, .jpg, .gif&hellip;) in the <b>image editor</b> &mdash; both editable and saved back.<br>
+        <b>Add File</b> / <b>Add Code</b> put new files into an archive; press <b>F2</b> to rename.
+        Drag &amp; drop files anywhere in this window.
+      </p>
+      <p class="kbd-hint">Everything runs locally in your browser &mdash; no data is uploaded.</p>
+    </div>
+    <div id="tree" tabindex="0"></div>
+    <div id="drop-overlay">Drop files to open</div>
+  </div>
+  <div id="statusbar">
+    <span id="status-msg">Ready.</span>
+    <span id="status-path" class="panel"></span>
+    <span id="status-files" class="panel"></span>
+  </div>
+  <div id="ctxmenu"></div>
+  <div id="dropdown"></div>
+  <div id="overlay"><div class="dialog" id="dialog"></div></div>
+  <input type="file" id="fileinput" multiple hidden
+    accept=".nbt,.dat,.dat_old,.schem,.schematic,.litematic,.snbt,.txt,.mca,.mcr,.mcstructure,.jar,.zip,.json,.jsonc,.mcmeta,.mcfunction,.toml,.yaml,.yml,.properties,.cfg,.conf,.lang,.md,.csv,.log,.xml,.html,.png,.jpg,.jpeg,.gif,.webp,.bmp">
+  <input type="file" id="addfileinput" multiple hidden>
+<script>
+'use strict';
+/*__CORE__*/
+/* ================================================================
+ *  MDT Studio - core NBT engine (no DOM dependencies)
+ *  Formats: binary NBT (gzip/zlib/raw), SNBT, Anvil region (.mca/.mcr)
+ * ================================================================ */
+
+const TAG_END=0, TAG_BYTE=1, TAG_SHORT=2, TAG_INT=3, TAG_LONG=4, TAG_FLOAT=5, TAG_DOUBLE=6,
+      TAG_BYTE_ARRAY=7, TAG_STRING=8, TAG_LIST=9, TAG_COMPOUND=10, TAG_INT_ARRAY=11, TAG_LONG_ARRAY=12;
+const TAG_NAMES = ['End','Byte','Short','Int','Long','Float','Double','Byte Array','String','List','Compound','Int Array','Long Array'];
+const ARRAY_TYPES = new Set([TAG_BYTE_ARRAY, TAG_INT_ARRAY, TAG_LONG_ARRAY]);
+const CONTAINER_TYPES = new Set([TAG_LIST, TAG_COMPOUND]);
+const SCALAR_TYPES = new Set([TAG_BYTE, TAG_SHORT, TAG_INT, TAG_LONG, TAG_FLOAT, TAG_DOUBLE, TAG_STRING]);
+
+class NbtError extends Error {}
+class SnbtError extends Error {}
+
+let __tagSeq = 0;
+class Tag {
+  constructor(type, name, value){
+    this.type = type; this.name = name; this.value = value;
+    this.id = ++__tagSeq;
+    this.__parent = null; this.__file = null;
+  }
+}
+
+/* ---------------- Java "modified UTF-8" codec ---------------- */
+/* Java NBT strings use modified UTF-8: NUL -> C0 80, astral chars
+   encoded as two 3-byte CESU-8 surrogate sequences. */
+function javaDecode(bytes){
+  const units = [];
+  let i = 0;
+  while (i < bytes.length){
+    const b = bytes[i];
+    if (b < 0x80){ units.push(b); i++; }
+    else if ((b & 0xE0) === 0xC0 && i + 1 < bytes.length){
+      units.push(((b & 0x1F) << 6) | (bytes[i+1] & 0x3F)); i += 2;
+    } else if ((b & 0xF0) === 0xE0 && i + 2 < bytes.length){
+      units.push(((b & 0x0F) << 12) | ((bytes[i+1] & 0x3F) << 6) | (bytes[i+2] & 0x3F)); i += 3;
+    } else { units.push(0xFFFD); i++; }
+  }
+  let s = '';
+  for (let j = 0; j < units.length; j++){
+    const u = units[j];
+    if (u >= 0xD800 && u <= 0xDBFF && j + 1 < units.length && units[j+1] >= 0xDC00 && units[j+1] <= 0xDFFF){
+      s += String.fromCodePoint(0x10000 + ((u - 0xD800) << 10) + (units[j+1] - 0xDC00));
+      j++;
+    } else {
+      s += String.fromCharCode(u);
+    }
+  }
+  return s;
+}
+function javaEncode(str){
+  const out = [];
+  const push = b => out.push(b);
+  const encSurrogate = u => { push(0xE0 | (u >> 12)); push(0x80 | ((u >> 6) & 63)); push(0x80 | (u & 63)); };
+  for (let i = 0; i < str.length; i++){
+    const c = str.charCodeAt(i);
+    if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length){
+      const c2 = str.charCodeAt(i + 1);
+      if (c2 >= 0xDC00 && c2 <= 0xDFFF){ encSurrogate(c); encSurrogate(c2); i++; }
+      else encSurrogate(c);
+    } else if (c >= 0xDC00 && c <= 0xDFFF){ encSurrogate(c); }
+    else if (c === 0){ push(0xC0); push(0x80); }
+    else if (c < 0x80){ push(c); }
+    else if (c < 0x800){ push(0xC0 | (c >> 6)); push(0x80 | (c & 63)); }
+    else { push(0xE0 | (c >> 12)); push(0x80 | ((c >> 6) & 63)); push(0x80 | (c & 63)); }
+  }
+  return new Uint8Array(out);
+}
+
+/* ---------------- growable byte writer / reader ---------------- */
+class ByteWriter {
+  constructor(){ this.b = new Uint8Array(1024); this.len = 0; this.dv = new DataView(this.b.buffer); }
+  grow(n){
+    if (this.len + n > this.b.length){
+      let cap = this.b.length;
+      while (cap < this.len + n) cap *= 2;
+      const nb = new Uint8Array(cap); nb.set(this.b.subarray(0, this.len));
+      this.b = nb; this.dv = new DataView(nb.buffer);
+    }
+  }
+  u8(v){ this.grow(1); this.b[this.len++] = v & 0xFF; }
+  i8(v){ this.grow(1); this.dv.setInt8(this.len, v); this.len += 1; }
+  i16(v){ this.grow(2); this.dv.setInt16(this.len, v, false); this.len += 2; }
+  u16(v){ this.grow(2); this.dv.setUint16(this.len, v, false); this.len += 2; }
+  i32(v){ this.grow(4); this.dv.setInt32(this.len, v, false); this.len += 4; }
+  u32(v){ this.grow(4); this.dv.setUint32(this.len, v, false); this.len += 4; }
+  i64(v){ this.grow(8); this.dv.setBigInt64(this.len, v, false); this.len += 8; }
+  f32(v){ this.grow(4); this.dv.setFloat32(this.len, v, false); this.len += 4; }
+  f64(v){ this.grow(8); this.dv.setFloat64(this.len, v, false); this.len += 8; }
+  raw(bytes){ this.grow(bytes.length); this.b.set(bytes, this.len); this.len += bytes.length; }
+  str(s){ const b = javaEncode(s); this.u16(b.length); this.raw(b); }
+  result(){ return this.b.slice(0, this.len); }
+}
+
+class ByteReader {
+  constructor(bytes){
+    this.b = bytes;
+    this.dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.p = 0;
+  }
+  _need(n){ if (this.p + n > this.b.length) throw new NbtError(`Unexpected end of data at byte ${this.p} (needed ${n} more byte${n===1?'':'s'})`); }
+  u8(){ this._need(1); return this.b[this.p++]; }
+  i8(){ this._need(1); const v = this.dv.getInt8(this.p); this.p += 1; return v; }
+  i16(){ this._need(2); const v = this.dv.getInt16(this.p, false); this.p += 2; return v; }
+  u16(){ this._need(2); const v = this.dv.getUint16(this.p, false); this.p += 2; return v; }
+  i32(){ this._need(4); const v = this.dv.getInt32(this.p, false); this.p += 4; return v; }
+  u32(){ this._need(4); const v = this.dv.getUint32(this.p, false); this.p += 4; return v; }
+  i64(){ this._need(8); const v = this.dv.getBigInt64(this.p, false); this.p += 8; return v; }
+  f32(){ this._need(4); const v = this.dv.getFloat32(this.p, false); this.p += 4; return v; }
+  f64(){ this._need(8); const v = this.dv.getFloat64(this.p, false); this.p += 8; return v; }
+  bytes(n){
+    if (n < 0) throw new NbtError(`Negative length ${n} at byte ${this.p}`);
+    this._need(n);
+    const r = this.b.subarray(this.p, this.p + n); this.p += n; return r;
+  }
+  str(){ const n = this.u16(); return javaDecode(this.bytes(n)); }
+}
+
+/* ---------------- binary NBT parse / serialize ---------------- */
+function parseNbt(bytes){
+  const r = new ByteReader(bytes);
+  const type = r.u8();
+  if (type === TAG_END || type > TAG_LONG_ARRAY) throw new NbtError(`Invalid root tag type ${type}`);
+  const name = r.str();
+  const root = new Tag(type, name);
+  root.value = readPayload(r, type, 0);
+  return root;
+}
+function readPayload(r, type, depth){
+  if (depth > 512) throw new NbtError('NBT nesting too deep (over 512 levels)');
+  switch (type){
+    case TAG_BYTE:    return r.i8();
+    case TAG_SHORT:   return r.i16();
+    case TAG_INT:     return r.i32();
+    case TAG_LONG:    return r.i64();
+    case TAG_FLOAT:   return r.f32();
+    case TAG_DOUBLE:  return r.f64();
+    case TAG_BYTE_ARRAY: return new Uint8Array(r.bytes(r.i32()));
+    case TAG_STRING:  return r.str();
+    case TAG_LIST: {
+      const itemType = r.u8(), n = r.i32();
+      if (n < 0) throw new NbtError(`Negative list length ${n}`);
+      if (itemType === TAG_END){
+        if (n !== 0) throw new NbtError('List of TAG_End with entries');
+        return { itemType: TAG_END, items: [] };
+      }
+      if (itemType > TAG_LONG_ARRAY) throw new NbtError(`Invalid list element type ${itemType}`);
+      const items = [];
+      for (let i = 0; i < n; i++){
+        const t = new Tag(itemType, '');
+        t.value = readPayload(r, itemType, depth + 1);
+        items.push(t);
+      }
+      return { itemType, items };
+    }
+    case TAG_COMPOUND: {
+      const children = [];
+      for (;;){
+        const t = r.u8();
+        if (t === TAG_END) break;
+        if (t > TAG_LONG_ARRAY) throw new NbtError(`Invalid tag type ${t} in compound at byte ${r.p - 1}`);
+        const nm = r.str();
+        const tag = new Tag(t, nm);
+        tag.value = readPayload(r, t, depth + 1);
+        children.push(tag);
+      }
+      return children;
+    }
+    case TAG_INT_ARRAY: {
+      const n = r.i32(); if (n < 0) throw new NbtError(`Negative array length ${n}`);
+      const a = new Int32Array(n);
+      for (let i = 0; i < n; i++) a[i] = r.i32();
+      return a;
+    }
+    case TAG_LONG_ARRAY: {
+      const n = r.i32(); if (n < 0) throw new NbtError(`Negative array length ${n}`);
+      const a = new BigInt64Array(n);
+      for (let i = 0; i < n; i++) a[i] = r.i64();
+      return a;
+    }
+    default: throw new NbtError(`Unknown tag type ${type}`);
+  }
+}
+
+function serializeNbt(root){
+  const w = new ByteWriter();
+  writeNamedTag(w, root);
+  return w.result();
+}
+function writeNamedTag(w, tag){
+  w.u8(tag.type); w.str(tag.name == null ? '' : tag.name);
+  writePayload(w, tag.type, tag.value, 0);
+}
+function writePayload(w, type, value, depth){
+  if (depth > 512) throw new NbtError('NBT nesting too deep (over 512 levels)');
+  switch (type){
+    case TAG_BYTE:   w.i8(value); break;
+    case TAG_SHORT:  w.i16(value); break;
+    case TAG_INT:    w.i32(value); break;
+    case TAG_LONG:   w.i64(typeof value === 'bigint' ? value : BigInt(Math.trunc(value))); break;
+    case TAG_FLOAT:  w.f32(value); break;
+    case TAG_DOUBLE: w.f64(value); break;
+    case TAG_BYTE_ARRAY: w.i32(value.length); w.raw(value); break;
+    case TAG_STRING: w.str(value); break;
+    case TAG_LIST: {
+      const L = value;
+      w.u8(L.itemType); w.i32(L.items.length);
+      for (const it of L.items) writePayload(w, L.itemType, it.value, depth + 1);
+      break;
+    }
+    case TAG_COMPOUND: {
+      for (const c of value) writeNamedTag(w, c);
+      w.u8(TAG_END);
+      break;
+    }
+    case TAG_INT_ARRAY: {
+      w.i32(value.length);
+      for (let i = 0; i < value.length; i++) w.i32(value[i]);
+      break;
+    }
+    case TAG_LONG_ARRAY: {
+      w.i32(value.length);
+      for (let i = 0; i < value.length; i++) w.i64(value[i]);
+      break;
+    }
+    default: throw new NbtError(`Cannot serialize tag type ${type}`);
+  }
+}
+
+function assignParents(tag, file, parent){
+  tag.__parent = parent || null;
+  tag.__file = file;
+  if (tag.type === TAG_COMPOUND) for (const c of tag.value) assignParents(c, file, tag);
+  else if (tag.type === TAG_LIST) for (const c of tag.value.items) assignParents(c, file, tag);
+}
+function cloneTag(t){
+  const n = new Tag(t.type, t.name);
+  if (t.type === TAG_COMPOUND) n.value = t.value.map(cloneTag);
+  else if (t.type === TAG_LIST) n.value = { itemType: t.value.itemType, items: t.value.items.map(cloneTag) };
+  else if (ARRAY_TYPES.has(t.type)) n.value = new t.value.constructor(t.value);
+  else n.value = t.value;
+  return n;
+}
+function tagsEqual(a, b){
+  if (a === b) return true;
+  if (!a || !b || a.type !== b.type || a.name !== b.name) return false;
+  if (a.type === TAG_COMPOUND){
+    if (a.value.length !== b.value.length) return false;
+    for (let i = 0; i < a.value.length; i++) if (!tagsEqual(a.value[i], b.value[i])) return false;
+    return true;
+  }
+  if (a.type === TAG_LIST){
+    const A = a.value, B = b.value;
+    if (A.itemType !== B.itemType || A.items.length !== B.items.length) return false;
+    for (let i = 0; i < A.items.length; i++) if (!tagsEqual(A.items[i], B.items[i])) return false;
+    return true;
+  }
+  if (ARRAY_TYPES.has(a.type)) return a.value.length === b.value.length && a.value.every ? a.value.every((v,i)=>v===b.value[i]) : Array.from(a.value).every((v,i)=>v===b.value[i]);
+  return a.value === b.value;
+}
+
+/* ---------------- compression helpers ---------------- */
+function detectCompression(bytes){
+  if (bytes.length >= 2 && bytes[0] === 0x1F && bytes[1] === 0x8B) return 'gzip';
+  if (bytes.length >= 2 && bytes[0] === 0x78 && ((bytes[0] << 8 | bytes[1]) % 31) === 0) return 'zlib';
+  return 'raw';
+}
+async function decompressBytes(algo, bytes){
+  if (globalThis.__zlib){
+    const z = globalThis.__zlib;
+    if (algo === 'gzip') return z.gunzip(bytes);
+    if (algo === 'zlib') return z.inflate(bytes);
+    return bytes;
+  }
+  if (algo === 'raw') return bytes;
+  const ds = new DecompressionStream(algo === 'gzip' ? 'gzip' : 'deflate');
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+async function compressBytes(algo, bytes){
+  if (globalThis.__zlib){
+    const z = globalThis.__zlib;
+    if (algo === 'gzip') return z.gzip(bytes);
+    if (algo === 'zlib') return z.deflate(bytes);
+    return bytes;
+  }
+  if (algo === 'raw') return bytes;
+  const cs = new CompressionStream(algo === 'gzip' ? 'gzip' : 'deflate');
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(cs)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+/* ================================================================
+ *  SNBT (stringified NBT) parser + writer
+ * ================================================================ */
+const BARE_KEY_RE = /^[A-Za-z0-9._+-]+$/;
+const INT_RE = /^([+-]?)(\d+)([bBsSlLfFdD]?)$/;
+const FLOAT_RE = /^([+-]?)(\d+\.\d*|\.\d+|\d+[eE][+-]?\d+|\d+\.\d*[eE][+-]?\d+|\.\d+[eE][+-]?\d+)([fFdD]?)$/;
+const SUFFIX_TYPE = { b: TAG_BYTE, s: TAG_SHORT, l: TAG_LONG, f: TAG_FLOAT, d: TAG_DOUBLE };
+const NUM_RANK = { 1:1, 2:2, 3:3, 4:4, 5:5, 6:6 }; // byte..double
+
+class SnbtParser {
+  constructor(s){ this.s = s; this.i = 0; }
+  ws(){
+    for (;;){
+      while (this.i < this.s.length && /\s/.test(this.s[this.i])) this.i++;
+      if (this.s[this.i] === '#'){ while (this.i < this.s.length && this.s[this.i] !== '\n') this.i++; }
+      else break;
+    }
+  }
+  peek(){ return this.s[this.i]; }
+  eof(){ return this.i >= this.s.length; }
+  fail(msg){
+    const line = this.s.slice(0, this.i).split('\n').length;
+    const near = this.s.slice(this.i, this.i + 24).replace(/\n/g, '\\n');
+    throw new SnbtError(`${msg} (line ${line}, near "${near}")`);
+  }
+  parseDocument(){
+    this.ws();
+    if (this.eof()) throw new SnbtError('Empty SNBT document');
+    if (this.peek() === '{') return new Tag(TAG_COMPOUND, '', this.parseCompound());
+    const save = this.i;
+    const key = this.tryParseKey();
+    if (key !== null){
+      this.ws();
+      if (this.peek() === ':'){
+        this.i++;
+        const v = this.parseValue();
+        this.ws();
+        // tolerate trailing content: ignore
+        return new Tag(v.type, key, v.value);
+      }
+    }
+    this.i = save;
+    const v = this.parseValue();
+    return new Tag(v.type, '', v.value);
+  }
+  tryParseKey(){
+    const save = this.i;
+    let key = null;
+    this.ws();
+    const c = this.peek();
+    if (c === '"' || c === "'"){ key = this.parseQuoted(c); }
+    else {
+      const m = /^[A-Za-z0-9._+-]+/.exec(this.s.slice(this.i));
+      if (m){ key = m[0]; this.i += m[0].length; }
+    }
+    if (key === null){ this.i = save; return null; }
+    this.ws();
+    if (this.s[this.i] !== ':'){ this.i = save; return null; }
+    return key;
+  }
+  parseKey(){
+    this.ws();
+    const c = this.peek();
+    if (c === '"' || c === "'") return this.parseQuoted(c);
+    const m = /^[A-Za-z0-9._+-]+/.exec(this.s.slice(this.i));
+    if (!m) this.fail('Expected a key');
+    this.i += m[0].length;
+    return m[0];
+  }
+  parseQuoted(q){
+    this.i++; // opening quote
+    let out = '';
+    for (;;){
+      if (this.eof()) this.fail('Unterminated string');
+      const c = this.s[this.i];
+      if (c === q){ this.i++; return out; }
+      if (c === '\\'){
+        this.i++;
+        if (this.eof()) this.fail('Unterminated escape');
+        const e = this.s[this.i];
+        if (e === 'n') out += '\n';
+        else if (e === 't') out += '\t';
+        else if (e === 'r') out += '\r';
+        else if (e === 'b') out += '\b';
+        else if (e === 'f') out += '\f';
+        else if (e === 'u'){
+          const hex = this.s.slice(this.i + 1, this.i + 5);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) this.fail('Invalid \\u escape');
+          out += String.fromCharCode(parseInt(hex, 16));
+          this.i += 4;
+        } else out += e;
+        this.i++;
+      } else { out += c; this.i++; }
+    }
+  }
+  readUnquoted(){
+    const m = /^[^\s,\}\]:\[]+/.exec(this.s.slice(this.i));
+    if (!m) return null;
+    this.i += m[0].length;
+    return m[0];
+  }
+  parseValue(){
+    this.ws();
+    const c = this.peek();
+    if (c === '{') return new Tag(TAG_COMPOUND, '', this.parseCompound());
+    if (c === '[') return this.parseListOrArray();
+    if (c === '"' || c === "'") return new Tag(TAG_STRING, '', this.parseQuoted(c));
+    const tok = this.readUnquoted();
+    if (!tok) this.fail('Expected a value');
+    return this.tokenToTag(tok);
+  }
+  tokenToTag(tok){
+    if (/^true$/i.test(tok)) return new Tag(TAG_BYTE, '', 1);
+    if (/^false$/i.test(tok)) return new Tag(TAG_BYTE, '', 0);
+    let m = FLOAT_RE.exec(tok);
+    if (m){
+      const suf = m[3].toLowerCase();
+      const v = parseFloat(tok);
+      if (!isFinite(v)) this.fail(`Cannot parse number "${tok}"`);
+      return new Tag(suf === 'f' ? TAG_FLOAT : TAG_DOUBLE, '', suf === 'f' ? Math.fround(v) : v);
+    }
+    m = INT_RE.exec(tok);
+    if (m){
+      const suf = m[3].toLowerCase();
+      if (!suf || suf === 'i'){
+        const v = parseInt(tok, 10);
+        if (!Number.isSafeInteger(v) || v < -2147483648 || v > 2147483647) this.fail(`Integer out of range: "${tok}"`);
+        return new Tag(TAG_INT, '', v);
+      }
+      const t = SUFFIX_TYPE[suf];
+      if (t === TAG_LONG){
+        let bi;
+        try { bi = BigInt(m[1] + m[2]); } catch { this.fail(`Long out of range: "${tok}"`); }
+        if (bi < -9223372036854775808n || bi > 9223372036854775807n) this.fail(`Long out of range: "${tok}"`);
+        return new Tag(TAG_LONG, '', bi);
+      }
+      const v = parseInt(m[1] + m[2], 10);
+      // byte arrays hold unsigned bytes 0..255, so accept -128..255 here
+      // (scalar edits are still validated to -128..127 in the UI)
+      if (t === TAG_BYTE && (v < -128 || v > 255)) this.fail(`Byte out of range: "${tok}"`);
+      if (t === TAG_SHORT && (v < -32768 || v > 32767)) this.fail(`Short out of range: "${tok}"`);
+      if (t === TAG_FLOAT){ const f = parseFloat(tok); return new Tag(TAG_FLOAT, '', Math.fround(f)); }
+      return new Tag(t, '', v);
+    }
+    if (/^NaN$/i.test(tok)) return new Tag(TAG_DOUBLE, '', NaN);
+    if (/^([+-]?)Infinity[fFdD]?$/i.test(tok)) return new Tag(TAG_DOUBLE, '', tok[0] === '-' ? -Infinity : Infinity);
+    this.fail(`Cannot parse value "${tok}"`);
+  }
+  parseCompound(){
+    this.i++; // '{'
+    const out = [];
+    for (;;){
+      this.ws();
+      if (this.eof()) this.fail('Unterminated compound');
+      if (this.peek() === '}'){ this.i++; break; }
+      const key = this.parseKey();
+      this.ws();
+      if (this.peek() !== ':') this.fail(`Expected ":" after key "${key}"`);
+      this.i++;
+      const v = this.parseValue();
+      out.push(new Tag(v.type, key, v.value));
+      this.ws();
+      if (this.peek() === ','){ this.i++; continue; }
+      if (this.peek() === '}'){ this.i++; break; }
+      this.fail('Expected "," or "}" in compound');
+    }
+    return out;
+  }
+  parseListOrArray(){
+    this.i++; // '['
+    this.ws();
+    const c = this.peek();
+    if (c && /[bil]/i.test(c) && this.s[this.i + 1] === ';'){
+      const kind = c.toUpperCase();
+      this.i += 2;
+      return this.parseTypedArray(kind);
+    }
+    const items = [];
+    let itemType = null;
+    for (;;){
+      this.ws();
+      if (this.eof()) this.fail('Unterminated list');
+      if (this.peek() === ']'){ this.i++; break; }
+      const v = this.parseValue();
+      if (itemType === null) itemType = v.type;
+      else if (itemType !== v.type){
+        if (NUM_RANK[itemType] && NUM_RANK[v.type]){
+          itemType = NUM_RANK[itemType] >= NUM_RANK[v.type] ? itemType : v.type;
+        } else this.fail(`Mixed element types in list (${TAG_NAMES[itemType]} and ${TAG_NAMES[v.type]})`);
+      }
+      items.push(v);
+      this.ws();
+      if (this.peek() === ','){ this.i++; continue; }
+      if (this.peek() === ']'){ this.i++; break; }
+      this.fail('Expected "," or "]" in list');
+    }
+    if (itemType === null) itemType = TAG_END;
+    // coerce to the winning type
+    items.forEach(it => coerceInPlace(it, itemType));
+    return new Tag(TAG_LIST, '', { itemType, items });
+  }
+  parseTypedArray(kind){
+    const vals = [];
+    for (;;){
+      this.ws();
+      if (this.eof()) this.fail('Unterminated typed array');
+      if (this.peek() === ']'){ this.i++; break; }
+      const v = this.parseValue();
+      if (!(v.type >= TAG_BYTE && v.type <= TAG_DOUBLE)) this.fail(`${kind} array entries must be numbers`);
+      vals.push(v.value);
+      this.ws();
+      if (this.peek() === ','){ this.i++; continue; }
+      if (this.peek() === ']'){ this.i++; break; }
+      this.fail('Expected "," or "]" in typed array');
+    }
+    if (kind === 'B'){
+      const a = new Uint8Array(vals.length);
+      vals.forEach((v, i) => {
+        const n = typeof v === 'bigint' ? Number(v) : Math.trunc(v);
+        if (!Number.isFinite(n) || n < -128 || n > 255) this.fail(`Byte array entry out of range: ${v}`);
+        a[i] = n & 0xFF;
+      });
+      return new Tag(TAG_BYTE_ARRAY, '', a);
+    }
+    if (kind === 'I'){
+      const a = new Int32Array(vals.length);
+      vals.forEach((v, i) => {
+        const n = typeof v === 'bigint' ? Number(v) : Math.trunc(v);
+        if (!Number.isFinite(n) || n < -2147483648 || n > 2147483647) this.fail(`Int array entry out of range: ${v}`);
+        a[i] = n | 0;
+      });
+      return new Tag(TAG_INT_ARRAY, '', a);
+    }
+    // L
+    const a = new BigInt64Array(vals.length);
+    vals.forEach((v, i) => {
+      const bi = typeof v === 'bigint' ? v : BigInt(Math.trunc(v));
+      if (bi < -9223372036854775808n || bi > 9223372036854775807n) this.fail(`Long array entry out of range: ${v}`);
+      a[i] = bi;
+    });
+    return new Tag(TAG_LONG_ARRAY, '', a);
+  }
+}
+function coerceInPlace(tag, type){
+  if (tag.type === type) return;
+  const ranks = NUM_RANK;
+  if (type === TAG_LONG) tag.value = BigInt(Math.trunc(Number(tag.value)));
+  else if (type === TAG_DOUBLE) tag.value = Number(tag.value);
+  else if (type === TAG_FLOAT) tag.value = Math.fround(Number(tag.value));
+  else tag.value = Math.trunc(Number(tag.value));
+  tag.type = type;
+}
+function parseSnbt(text){
+  text = text.replace(/^\uFEFF/, '');
+  return new SnbtParser(text).parseDocument();
+}
+
+/* ---------------- SNBT writer ---------------- */
+function fmtFloat(v, isFloat){
+  if (Number.isNaN(v)) return 'NaN';
+  if (v === Infinity) return 'Infinity';
+  if (v === -Infinity) return '-Infinity';
+  let s;
+  if (isFloat) s = String(Number(Number(v).toPrecision(8)));
+  else s = String(v);
+  if (!/[.eE]/.test(s)) s += '.0';
+  return s;
+}
+function quoteSnbtString(s){
+  return JSON.stringify(s);
+}
+function snbtKey(name){
+  return BARE_KEY_RE.test(name) ? name : quoteSnbtString(name);
+}
+function snbtScalar(tag){
+  switch (tag.type){
+    case TAG_BYTE:   return `${tag.value}b`;
+    case TAG_SHORT:  return `${tag.value}s`;
+    case TAG_INT:    return `${tag.value}`;
+    case TAG_LONG:   return `${tag.value}L`;
+    case TAG_FLOAT:  return `${fmtFloat(tag.value, true)}f`;
+    case TAG_DOUBLE: return `${fmtFloat(tag.value, false)}d`;
+    case TAG_STRING: return quoteSnbtString(tag.value);
+    default: return '';
+  }
+}
+function snbtValue(tag, indent, depth, multiline){
+  const pad = indent.repeat(depth), pad2 = indent.repeat(depth + 1);
+  if (tag.type === TAG_BYTE_ARRAY || tag.type === TAG_INT_ARRAY || tag.type === TAG_LONG_ARRAY){
+    const suffix = tag.type === TAG_BYTE_ARRAY ? 'b' : tag.type === TAG_LONG_ARRAY ? 'L' : '';
+    const vals = Array.from(tag.value).map(v => {
+      let n = v;
+      if (tag.type === TAG_BYTE_ARRAY && n > 127) n -= 256;
+      return `${n}${suffix}`;
+    });
+    const lead = tag.type === TAG_BYTE_ARRAY ? '[B;' : tag.type === TAG_INT_ARRAY ? '[I;' : '[L;';
+    if (!multiline || vals.length <= 8) return `${lead}${vals.length ? ' ' + vals.join(', ') : ''}]`;
+    return `${lead}\n${pad2}${vals.join(',\n' + pad2)}\n${pad}]`;
+  }
+  if (tag.type === TAG_LIST){
+    const L = tag.value;
+    if (!L.items.length) return '[]';
+    const simple = L.items.every(it => it.type !== TAG_COMPOUND && it.type !== TAG_LIST && !ARRAY_TYPES.has(it.type));
+    if (!multiline || (simple && L.items.length <= 6)){
+      return '[' + L.items.map(it => snbtValue(it, indent, depth, multiline)).join(', ') + ']';
+    }
+    const parts = L.items.map(it => pad2 + snbtValue(it, indent, depth + 1, multiline));
+    return `[\n${parts.join(',\n')}\n${pad}]`;
+  }
+  if (tag.type === TAG_COMPOUND){
+    if (!tag.value.length) return '{}';
+    const parts = tag.value.map(ch =>
+      `${pad2}${snbtKey(ch.name)}: ${snbtValue(ch, indent, depth + 1, multiline)}`);
+    return `{\n${parts.join(',\n')}\n${pad}}`;
+  }
+  return snbtScalar(tag);
+}
+function snbtDocument(root, opts){
+  opts = opts || {};
+  const indent = opts.indent || '  ';
+  const multiline = opts.multiline !== false;
+  let out = '';
+  if (root.name){
+    out += snbtKey(root.name) + ':';
+    if (root.type !== TAG_COMPOUND && root.type !== TAG_LIST && !ARRAY_TYPES.has(root.type)) out += ' ';
+  }
+  out += snbtValue(root, indent, 0, multiline);
+  return out + '\n';
+}
+
+/* ================================================================
+ *  Anvil region files (.mca / .mcr)
+ * ================================================================ */
+function makeRegionModel(name, bytes){
+  if (bytes.length < 8192) throw new NbtError('File too small to be a region file (header must be 8 KiB)');
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let rx = 0, rz = 0;
+  const m = /r\.(-?\d+)\.(-?\d+)\.mc[ar]$/i.exec(name);
+  if (m){ rx = parseInt(m[1], 10); rz = parseInt(m[2], 10); }
+  const chunks = new Array(1024).fill(null);
+  const timestamps = new Int32Array(1024);
+  for (let i = 0; i < 1024; i++){
+    timestamps[i] = dv.getUint32(4096 + i * 4);
+    const entry = dv.getUint32(i * 4);
+    const off = (entry >>> 8) * 4096;
+    const sectors = entry & 0xFF;
+    if (!off || !sectors) continue;
+    if (off + 5 > bytes.length){ chunks[i] = { corrupt: 'chunk location points past end of file' }; continue; }
+    const length = dv.getUint32(off);
+    const comp = dv.getUint8(off + 4);
+    if (length === 0) continue;
+    const end = Math.min(off + 5 + length - 1, bytes.length);
+    chunks[i] = {
+      comp, x: rx * 32 + (i % 32), z: rz * 32 + ((i / 32) | 0),
+      data: bytes.slice(off + 5, end),
+      rawBytes: bytes.slice(off, Math.min(off + 4 + length, bytes.length)),
+      parsed: false, root: null, corrupt: null
+    };
+  }
+  return { name, regionX: rx, regionZ: rz, chunks, timestamps };
+}
+async function ensureChunkParsed(chunk){
+  if (chunk.parsed || chunk.corrupt) return chunk.corrupt;
+  try {
+    let payload = chunk.data;
+    if (chunk.comp === 1) payload = await decompressBytes('gzip', payload);
+    else if (chunk.comp === 2) payload = await decompressBytes('zlib', payload);
+    else if (chunk.comp !== 3) throw new NbtError(`Unsupported chunk compression type ${chunk.comp}`);
+    chunk.root = parseNbt(payload);
+    chunk.parsed = true;
+  } catch (e){
+    chunk.corrupt = String(e.message || e);
+  }
+  return chunk.corrupt;
+}
+async function serializeRegion(model){
+  const SECTOR = 4096;
+  const locations = new Uint8Array(4096);
+  const timestamps = new Int32Array(model.timestamps);
+  const placed = [];   // {start, bytes}
+  let cursor = 2;      // first two sectors are the header
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 1024; i++){
+    const chunk = model.chunks[i];
+    if (!chunk) continue;
+    let chunkBytes = null, changed = false;
+    if (chunk.parsed && chunk.root){
+      const nbt = serializeNbt(chunk.root);
+      const payload = await compressBytes('zlib', nbt);
+      const w = new ByteWriter();
+      w.i32(payload.length + 1); w.u8(2); w.raw(payload);
+      chunkBytes = w.result();
+      changed = true;
+    } else if (chunk.rawBytes){
+      chunkBytes = chunk.rawBytes;
+    }
+    if (!chunkBytes) continue;
+    let nSectors = Math.ceil(chunkBytes.length / SECTOR);
+    if (nSectors > 255) nSectors = 255;
+    const start = cursor;
+    cursor += nSectors;
+    locations[i * 4] = (start >>> 16) & 0xFF;
+    locations[i * 4 + 1] = (start >>> 8) & 0xFF;
+    locations[i * 4 + 2] = start & 0xFF;
+    locations[i * 4 + 3] = nSectors;
+    if (changed) timestamps[i] = now;
+    const padded = new Uint8Array(nSectors * SECTOR);
+    padded.set(chunkBytes);
+    placed.push({ start, padded });
+  }
+  const out = new Uint8Array(cursor * SECTOR);
+  out.set(locations, 0);
+  out.set(new Uint8Array(timestamps.buffer, timestamps.byteOffset, 4096), 4096);
+  for (const p of placed) out.set(p.padded, p.start * SECTOR);
+  return out;
+}
+
+/* ---------------- ZIP / JAR archive container ---------------- */
+const ZIP_NBT_EXTS = ['.nbt', '.dat', '.dat_old', '.schem', '.schematic', '.litematic', '.mcstructure'];
+const ZIP_IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'];
+const ZIP_TEXT_EXTS = ['.json', '.jsonc', '.mcmeta', '.txt', '.text', '.properties', '.mcfunction', '.toml',
+  '.yaml', '.yml', '.cfg', '.conf', '.lang', '.md', '.xml', '.html', '.css', '.js', '.csv', '.log',
+  '.version', '.mf', '.accesswidener'];
+function zextOf(name){
+  const i = name.lastIndexOf('.');
+  return i < 0 ? '' : name.slice(i).toLowerCase();
+}
+/* what can be done with an entry: 'nbt' | 'snbt' | 'text' | 'image' | 'other' */
+function zipEntryKind(name){
+  const ext = zextOf(name);
+  if (ext === '.snbt') return 'snbt';
+  if (ZIP_NBT_EXTS.includes(ext)) return 'nbt';
+  if (ZIP_IMAGE_EXTS.includes(ext)) return 'image';
+  if (ZIP_TEXT_EXTS.includes(ext)) return 'text';
+  const base = (name.split('/').pop() || '').toUpperCase();
+  if (!ext && ['README', 'LICENSE', 'LICENSE.TXT', 'NOTICE', 'CHANGELOG', 'CREDITS', 'MANIFEST', 'TODO'].includes(base)) return 'text';
+  return 'other';
+}
+function openableFromZip(name){ const k = zipEntryKind(name); return k === 'nbt' || k === 'snbt'; }
+/* common image format signatures (PNG / JPEG / GIF / BMP / WEBP) */
+function imageMagic(bytes){
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return true;
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return true;
+  if (bytes.length >= 54 && bytes[0] === 0x42 && bytes[1] === 0x4d) return true;
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
+    && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return true;
+  return false;
+}
+function makeZipModel(name, bytes){
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const eocd = findZipEocd(dv, bytes.byteLength);
+  if (eocd < 0) throw new Error('Not a ZIP/JAR archive (no central directory found)');
+  let count = dv.getUint16(eocd + 10, true);
+  let cdOff = dv.getUint32(eocd + 16, true);
+  if (count === 0xFFFF || cdOff === 0xFFFFFFFF){
+    const loc = eocd - 20;
+    if (loc >= 0 && dv.getUint32(loc, true) === 0x07064b50){
+      const z64off = Number(dv.getBigUint64(loc + 8, true));
+      if (z64off >= 0 && z64off + 56 <= bytes.byteLength && dv.getUint32(z64off, true) === 0x06064b50){
+        count = Number(dv.getBigUint64(z64off + 32, true));
+        cdOff = Number(dv.getBigUint64(z64off + 48, true));
+      }
+    }
+  }
+  const entries = [];
+  let p = cdOff;
+  for (let i = 0; i < count; i++){
+    if (p + 46 > bytes.byteLength || dv.getUint32(p, true) !== 0x02014b50) throw new Error('Corrupt ZIP central directory');
+    const flags = dv.getUint16(p + 8, true);
+    const method = dv.getUint16(p + 10, true);
+    let csize = dv.getUint32(p + 20, true);
+    let usize = dv.getUint32(p + 24, true);
+    const nameLen = dv.getUint16(p + 28, true);
+    const extraLen = dv.getUint16(p + 30, true);
+    const commentLen = dv.getUint16(p + 32, true);
+    let lho = dv.getUint32(p + 42, true);
+    if (csize === 0xFFFFFFFF || usize === 0xFFFFFFFF || lho === 0xFFFFFFFF){
+      const z64 = zip64ExtraSizes(bytes.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen));
+      if (z64){
+        if (usize === 0xFFFFFFFF && z64.usize != null) usize = z64.usize;
+        if (csize === 0xFFFFFFFF && z64.csize != null) csize = z64.csize;
+        if (lho === 0xFFFFFFFF && z64.lho != null) lho = z64.lho;
+      } else throw new Error('ZIP64 entry without ZIP64 extra field is not supported');
+    }
+    const name = new TextDecoder('utf-8').decode(bytes.subarray(p + 46, p + 46 + nameLen));
+    entries.push({ name, flags, method, csize, usize, lho });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return { entries, bytes, dv, overrides: {} };
+}
+function findZipEocd(dv, len){
+  const stop = Math.max(0, len - 22 - 65535);
+  for (let i = len - 22; i >= stop; i--){
+    if (dv.getUint32(i, true) === 0x06054b50 && dv.getUint16(i + 20, true) === len - i - 22) return i;
+  }
+  return -1;
+}
+function zip64ExtraSizes(extra){
+  let p = 0;
+  while (p + 4 <= extra.length){
+    const id = extra[p] | (extra[p + 1] << 8);
+    const sz = extra[p + 2] | (extra[p + 3] << 8);
+    if (id === 0x0001){
+      const dv = new DataView(extra.buffer, extra.byteOffset + p + 4, sz);
+      let q = 0;
+      const read64 = () => { const v = Number(dv.getBigUint64(q, true)); q += 8; return v; };
+      const out = { usize: read64(), csize: read64() };
+      if (q + 8 <= sz) out.lho = read64();
+      return out;
+    }
+    p += 4 + sz;
+  }
+  return null;
+}
+async function zipExtract(zip, entry){
+  if (entry.flags & 1) throw new Error('Encrypted ZIP entries are not supported');
+  const { dv, bytes } = zip;
+  if (entry.lho + 30 > bytes.byteLength || dv.getUint32(entry.lho, true) !== 0x04034b50) throw new Error('Corrupt local file header');
+  const nameLen = dv.getUint16(entry.lho + 26, true);
+  const extraLen = dv.getUint16(entry.lho + 28, true);
+  const start = entry.lho + 30 + nameLen + extraLen;
+  if (start + entry.csize > bytes.byteLength) throw new Error('Truncated ZIP entry data');
+  const raw = bytes.subarray(start, start + entry.csize);
+  if (entry.method === 0) return raw;
+  if (entry.method === 8) return await inflateRaw(raw);
+  throw new Error(`Unsupported ZIP compression method ${entry.method}`);
+}
+async function inflateRaw(raw){
+  if (typeof DecompressionStream === 'undefined') throw new Error('This environment cannot decompress deflate-compressed ZIP entries');
+  const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function deflateRaw(bytes){
+  if (typeof CompressionStream === 'undefined') return null;
+  try {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch { return null; }
+}
+
+/* ---- CRC-32 (IEEE 802.3, reflected) ---- */
+const CRC32_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++){
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/* ---- ZIP writer: rebuilds an archive from {name, data} entries ---- */
+function zipU16(v){ const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, v, true); return b; }
+function zipU32(v){ const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v, true); return b; }
+async function buildZipArchive(entries){
+  const enc = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  const push = (u8) => { parts.push(u8); offset += u8.length; };
+  for (const e of entries){
+    const nameBytes = enc.encode(e.name);
+    const data = e.data || new Uint8Array(0);
+    if (nameBytes.length > 0xFFFF) throw new Error(`Entry name too long: ${e.name}`);
+    const isDir = e.name.endsWith('/');
+    let method = 0, stored = data;
+    if (!isDir && data.length){
+      const deflated = await deflateRaw(data);
+      if (deflated && deflated.length < data.length){ method = 8; stored = deflated; }
+    }
+    if (stored.length > 0xFFFFFFFF || offset > 0xFFFFFFFF) throw new Error('Archive is too large to write (ZIP64 not supported)');
+    const crc = crc32(data);
+    const lho = offset;
+    push(zipU32(0x04034b50)); push(zipU16(20)); push(zipU16(0)); push(zipU16(method));
+    push(zipU16(0)); push(zipU16(0x21)); // 1980-01-01
+    push(zipU32(crc)); push(zipU32(stored.length)); push(zipU32(data.length));
+    push(zipU16(nameBytes.length)); push(zipU16(0));
+    push(nameBytes); push(stored);
+    central.push({ nameBytes, method, crc, csize: stored.length, usize: data.length, lho });
+  }
+  const cdStart = offset;
+  for (const c of central){
+    push(zipU32(0x02014b50)); push(zipU16(20)); push(zipU16(20)); push(zipU16(0)); push(zipU16(c.method));
+    push(zipU16(0)); push(zipU16(0x21));
+    push(zipU32(c.crc)); push(zipU32(c.csize)); push(zipU32(c.usize));
+    push(zipU16(c.nameBytes.length)); push(zipU16(0)); push(zipU16(0));
+    push(zipU16(0)); push(zipU16(0)); push(zipU32(0));
+    push(zipU32(c.lho)); push(c.nameBytes);
+  }
+  const cdSize = offset - cdStart;
+  if (central.length > 0xFFFF || cdStart > 0xFFFFFFFF || cdSize > 0xFFFFFFFF) throw new Error('Archive is too large to write (ZIP64 not supported)');
+  push(zipU32(0x06054b50)); push(zipU16(0)); push(zipU16(0));
+  push(zipU16(central.length)); push(zipU16(central.length));
+  push(zipU32(cdSize)); push(zipU32(cdStart)); push(zipU16(0));
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts){ out.set(p, o); o += p.length; }
+  return out;
+}
+/*__ENDCORE__*/
+/* ================================================================
+ *  Application state & file model
+ * ================================================================ */
+const CHILD_CAP = 1000; // max child rows rendered per container
+
+const state = {
+  files: [],
+  expanded: new Set(),   // node keys
+  selectedKey: null,
+  fileSeq: 0
+};
+
+function makeFileModel(name, kind, root, comp, region, size){
+  const f = {
+    id: ++state.fileSeq, name, kind, root, comp, region, size,
+    modified: false, undo: [], redo: []
+  };
+  if (root) assignParents(root, f, null);
+  state.files.push(f);
+  return f;
+}
+function anyModified(){ return state.files.some(f => f.modified); }
+function fmtSize(n){
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KiB';
+  return (n / 1024 / 1024).toFixed(2) + ' MiB';
+}
+function escapeHtml(s){
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function compBadge(comp){
+  return { gzip: 'gzip', zlib: 'zlib', raw: 'raw', snbt: 'SNBT' }[comp] || comp;
+}
+
+/* ---------------- syntax highlighting (colored code) ---------------- */
+const LANG_LABELS = { json: 'JSON', mcfunction: 'mcfunction', toml: 'TOML', yaml: 'YAML',
+  properties: 'properties', snbt: 'SNBT', xml: 'XML', md: 'Markdown', generic: 'Plain text' };
+function codeLangFor(name){
+  const ext = zextOf(name);
+  if (['.json', '.jsonc', '.mcmeta'].includes(ext)) return 'json';
+  if (ext === '.mcfunction') return 'mcfunction';
+  if (ext === '.toml') return 'toml';
+  if (['.yaml', '.yml'].includes(ext)) return 'yaml';
+  if (['.properties', '.cfg', '.conf', '.lang', '.version', '.mf', '.accesswidener', '.ini'].includes(ext)) return 'properties';
+  if (ext === '.snbt') return 'snbt';
+  if (['.xml', '.html'].includes(ext)) return 'xml';
+  if (ext === '.md') return 'md';
+  return 'generic';
+}
+function tokSpan(s, cls){ return cls ? `<span class="${cls}">${escapeHtml(s)}</span>` : escapeHtml(s); }
+const TOK_RULES = {
+  json: [
+    { re: /\s+/y, cls: '' },
+    { re: /"(?:[^"\\\n]|\\.)*"(?=\s*:)/y, cls: 'tok-k' },
+    { re: /"(?:[^"\\\n]|\\.)*"/y, cls: 'tok-s' },
+    { re: /-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/y, cls: 'tok-n' },
+    { re: /\b(?:true|false|null)\b/y, cls: 'tok-b' },
+    { re: /[{}\[\],:]/y, cls: 'tok-p' }
+  ],
+  snbt: [
+    { re: /\s+/y, cls: '' },
+    { re: /"(?:[^"\\\n]|\\.)*"|'(?:[^'\n]|\\.)*'/y, cls: 'tok-s' },
+    { re: /[A-Za-z0-9._+\-]+(?=\s*:)/y, cls: 'tok-k' },
+    { re: /\b(?:true|false)\b/y, cls: 'tok-b' },
+    { re: /-?\b\d+(?:\.\d+)?[bBsSlLfFd]?\b/y, cls: 'tok-n' },
+    { re: /[{}\[\],:]/y, cls: 'tok-p' }
+  ],
+  toml: [
+    { re: /\s+/y, cls: '' },
+    { re: /#[^\n]*/y, cls: 'tok-c' },
+    { re: /\[\[[^\]\n]*\]\]|\[[^\]\n]*\]/y, cls: 'tok-f' },
+    { re: /"""[\s\S]*?"""|'''[\s\S]*?'''/y, cls: 'tok-s' },
+    { re: /"(?:[^"\\\n]|\\.)*"|'(?:[^'\n]|\\.)*'/y, cls: 'tok-s' },
+    { re: /[A-Za-z0-9_.\-"]+(?=\s*=)/y, cls: 'tok-k' },
+    { re: /\b(?:true|false)\b/y, cls: 'tok-b' },
+    { re: /-?\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b/y, cls: 'tok-n' },
+    { re: /[=,{}\[\]]/y, cls: 'tok-p' }
+  ],
+  xml: [
+    { re: /\s+/y, cls: '' },
+    { re: /<!--[\s\S]*?-->/y, cls: 'tok-c' },
+    { re: /<\/?[A-Za-z][\w:.-]*/y, cls: 'tok-f' },
+    { re: /\/?>/y, cls: 'tok-p' },
+    { re: /"(?:[^"\\\n]|\\.)*"|'(?:[^'\n])*'/y, cls: 'tok-s' }
+  ],
+  generic: [
+    { re: /\s+/y, cls: '' },
+    { re: /\/\/[^\n]*|#[^\n]*/y, cls: 'tok-c' },
+    { re: /"(?:[^"\\\n]|\\.)*"|'(?:[^'\n])*'/y, cls: 'tok-s' },
+    { re: /-?\b\d+(?:\.\d+)?\b/y, cls: 'tok-n' }
+  ]
+};
+function tokenizeWithRules(text, rules){
+  let i = 0, out = '', buf = '';
+  const n = text.length;
+  const flush = () => { if (buf){ out += escapeHtml(buf); buf = ''; } };
+  while (i < n){
+    let matched = false;
+    for (const r of rules){
+      r.re.lastIndex = i;
+      const m = r.re.exec(text);
+      if (m && m[0].length){
+        flush();
+        out += tokSpan(m[0], r.cls);
+        i += m[0].length;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched){ buf += text[i]; i++; }
+  }
+  flush();
+  return out;
+}
+/* mcfunction: line-aware — command word first on each line, selectors, NBT paths */
+function tokenizeMcfunction(text){
+  const lines = text.split('\n');
+  return lines.map((line, li) => tokenizeMcLine(line) + (li < lines.length - 1 ? '\n' : '')).join('');
+}
+function tokenizeMcLine(line){
+  if (/^\s*#/.test(line)) return tokSpan(line, 'tok-c');
+  let out = '', i = 0;
+  const ws = /^\s*/.exec(line)[0];
+  out += escapeHtml(ws); i = ws.length;
+  const cw = /^\/?[A-Za-z_][\w:.-]*/.exec(line.slice(i));
+  if (cw){ out += tokSpan(cw[0], 'tok-f'); i += cw[0].length; }
+  while (i < line.length){
+    const rest = line.slice(i);
+    let m;
+    if ((m = /^"(?:[^"\\]|\\.)*"/.exec(rest))){ out += tokSpan(m[0], 'tok-s'); i += m[0].length; continue; }
+    if (rest[0] === '@' && (m = /^@[preasn](?:\[[^\]\n]*\])?/.exec(rest))){ out += tokSpan(m[0], 'tok-sel'); i += m[0].length; continue; }
+    if ((m = /^(?:true|false)\b/.exec(rest))){ out += tokSpan(m[0], 'tok-b'); i += m[0].length; continue; }
+    if ((m = /^-?\d+(?:\.\d+)?[bBsSlLfFd]?(?![\w.])/.exec(rest))){ out += tokSpan(m[0], 'tok-n'); i += m[0].length; continue; }
+    if ('{}[](),:='.includes(rest[0])){ out += tokSpan(rest[0], 'tok-p'); i++; continue; }
+    out += escapeHtml(rest[0]); i++;
+  }
+  return out;
+}
+/* yaml: keys at line start, list markers, comments, scalars */
+function tokenizeYaml(text){
+  const lines = text.split('\n');
+  return lines.map((line, li) => tokenizeYamlLine(line) + (li < lines.length - 1 ? '\n' : '')).join('');
+}
+function tokenizeYamlLine(line){
+  if (/^\s*#/.test(line)) return tokSpan(line, 'tok-c');
+  const m = /^(\s*)(- )?("[^"]*"|'[^']*'|[A-Za-z0-9_.-]+)(:)(\s|$)/.exec(line);
+  if (m){
+    let out = escapeHtml(m[1]);
+    if (m[2]) out += tokSpan(m[2], 'tok-p');
+    out += tokSpan(m[3], 'tok-k') + tokSpan(':', 'tok-p');
+    return out + tokenizeYamlValue(line.slice(m[0].length - m[5].length));
+  }
+  const lm = /^(\s*)(- )/.exec(line);
+  if (lm) return escapeHtml(lm[1]) + tokSpan('- ', 'tok-p') + tokenizeYamlValue(line.slice(lm[0].length));
+  return tokenizeYamlValue(line);
+}
+function tokenizeYamlValue(s){
+  let out = '', i = 0;
+  while (i < s.length){
+    const rest = s.slice(i);
+    let m;
+    if ((m = /^#.*$/.exec(rest)) && (i === 0 || /\s/.test(s[i - 1]))){ out += tokSpan(m[0], 'tok-c'); i += m[0].length; continue; }
+    if ((m = /^"(?:[^"\\]|\\.)*"|^'[^']*'/.exec(rest))){ out += tokSpan(m[0], 'tok-s'); i += m[0].length; continue; }
+    if ((m = /^(?:true|false|null|yes|no)\b/.exec(rest))){ out += tokSpan(m[0], 'tok-b'); i += m[0].length; continue; }
+    if ((m = /^-?\d+(?:\.\d+)?\b/.exec(rest))){ out += tokSpan(m[0], 'tok-n'); i += m[0].length; continue; }
+    if ((m = /^\s+/.exec(rest))){ out += escapeHtml(m[0]); i += m[0].length; continue; }
+    out += escapeHtml(rest[0]); i++;
+  }
+  return out;
+}
+/* properties / lang: key=value lines */
+function tokenizeProperties(text){
+  return text.split('\n').map(line => {
+    if (/^\s*[#!]/.test(line)) return tokSpan(line, 'tok-c');
+    const m = /^([^=:]*)([=:])([\s\S]*)$/.exec(line);
+    if (m) return tokSpan(m[1], 'tok-k') + tokSpan(m[2], 'tok-p') + escapeHtml(m[3]);
+    return escapeHtml(line);
+  }).join('\n');
+}
+/* markdown: headers, code spans, bold, links */
+function tokenizeMd(text){
+  return text.split('\n').map(line => {
+    if (/^#{1,6}\s/.test(line)) return tokSpan(line, 'tok-f');
+    let out = '', i = 0;
+    while (i < line.length){
+      const rest = line.slice(i);
+      let m;
+      if ((m = /^`[^`]*`/.exec(rest))){ out += tokSpan(m[0], 'tok-s'); i += m[0].length; continue; }
+      if ((m = /^\*\*[^*]+\*\*/.exec(rest))){ out += tokSpan(m[0], 'tok-k'); i += m[0].length; continue; }
+      if ((m = /^\[[^\]]*\]\([^)]*\)/.exec(rest))){ out += tokSpan(m[0], 'tok-n'); i += m[0].length; continue; }
+      out += escapeHtml(rest[0]); i++;
+    }
+    return out;
+  }).join('\n');
+}
+function highlight(text, lang){
+  if (text.length > 150000) return null; // very large files: plain editor
+  switch (lang){
+    case 'json': case 'toml': case 'snbt': case 'xml': case 'generic':
+      return tokenizeWithRules(text, TOK_RULES[lang] || TOK_RULES.generic);
+    case 'mcfunction': return tokenizeMcfunction(text);
+    case 'yaml': return tokenizeYaml(text);
+    case 'properties': return tokenizeProperties(text);
+    case 'md': return tokenizeMd(text);
+    default: return tokenizeWithRules(text, TOK_RULES.generic);
+  }
+}
+
+/* ---------------- ZIP / JAR archive UI ---------------- */
+/* double-click dispatch: NBT/.snbt entries open as trees, text entries open the
+   colored code editor, images open the image editor, anything else is extracted. */
+async function openZipEntry(ref){
+  const { file, entry } = ref;
+  const kind = zipEntryKind(entry.name);
+  if (kind === 'text'){
+    openZipCodeEditor(ref);
+    return;
+  }
+  if (kind === 'image'){
+    openZipImageEditor(ref);
+    return;
+  }
+  status(`Extracting ${entry.name}\u2026`, true);
+  try {
+    const bytes = await zipExtract(file.zip, entry);
+    if (kind === 'nbt' || kind === 'snbt'){
+      const before = state.files.length;
+      await openBytes(entry.name.split('/').pop(), bytes);
+      if (state.files.length > before){
+        // edits made to the opened tree are written back into the archive on save
+        state.files[state.files.length - 1].zipEntryRef = { jarFile: file, entryName: entry.name };
+      }
+      status(`Opened ${entry.name} from ${file.name}`);
+    } else {
+      downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), entry.name.split('/').pop());
+      status(`Extracted ${entry.name}`);
+    }
+  } catch (err){
+    status(`Failed to open ${entry.name}: ${err.message || err}`);
+  }
+}
+
+/* ---------------- shared byte / archive helpers ---------------- */
+function hasOwnKey(obj, k){ return Object.prototype.hasOwnProperty.call(obj, k); }
+function bytesEqual(a, b){
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+function b64ToBytes(b64){
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+function bytesToB64(bytes){
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function zipFindEntry(zip, name){ return zip.entries.find(e => e.name === name) || null; }
+function zipUniqueEntryName(zip, name){
+  if (!zipFindEntry(zip, name)) return name;
+  const m = name.match(/^(.*?)(\.[^./]*)?$/);
+  const base = m[1], ext = m[2] || '';
+  for (let k = 2; ; k++){
+    const cand = `${base} (${k})${ext}`;
+    if (!zipFindEntry(zip, cand)) return cand;
+  }
+}
+function zipRestoreOverride(zip, name, oldBytes){
+  if (oldBytes === undefined) delete zip.overrides[name];
+  else zip.overrides[name] = oldBytes;
+}
+function zipMoveOverride(zip, from, to){
+  if (hasOwnKey(zip.overrides, from)){
+    zip.overrides[to] = zip.overrides[from];
+    delete zip.overrides[from];
+  }
+}
+/* the archive a new file/code should go into: the selected archive row / entry,
+   otherwise the most recently opened archive */
+function zipTargetFile(){
+  const row = selectedRow();
+  if (row){
+    if (row.kind === 'zipentry') return row.node.zipRef.file;
+    if (row.kind === 'zipmore') return row.node.zipMoreRef.file;
+    if (row.kind === 'file' && row.node.fileRef.kind === 'zip') return row.node.fileRef;
+  }
+  for (let i = state.files.length - 1; i >= 0; i--) if (state.files[i].kind === 'zip') return state.files[i];
+  return null;
+}
+/* folder prefix when the selection is an entry inside the archive */
+function entryPrefixFor(file){
+  const row = selectedRow();
+  if (row && row.kind === 'zipentry' && row.node.zipRef.file === file){
+    const nm = row.node.zipRef.entry.name;
+    const i = nm.lastIndexOf('/');
+    if (i >= 0) return nm.slice(0, i + 1);
+  }
+  return '';
+}
+/* add a new entry to an archive (undoable). Returns the entry index. */
+function zipAddEntry(file, name, data, label){
+  const zip = file.zip;
+  if (zipFindEntry(zip, name)) throw new Error('Entry already exists: ' + name);
+  const entry = { name, flags: 0, method: 8, csize: 0, usize: data.length, lho: -1 };
+  const idx = zip.entries.length;
+  const cmd = {
+    label: label || ('Add ' + name),
+    undo(){
+      zip.entries.splice(idx, 1);
+      if (zip.overrides[name] === data) delete zip.overrides[name];
+      file.zipNodes = null;
+    },
+    redo(){
+      zip.entries.splice(idx, 0, entry);
+      zip.overrides[name] = data;
+      file.zipNodes = null;
+    }
+  };
+  cmd.redo();
+  state.expanded.add('f' + file.id);
+  state.selectedKey = 'z' + file.id + '_' + idx;
+  pushCmd(file, cmd);
+  return idx;
+}
+function cmdZipOverride(file, name, oldBytes, newBytes, label){
+  const zip = file.zip;
+  return {
+    label,
+    undo(){ zipRestoreOverride(zip, name, oldBytes); },
+    redo(){ zip.overrides[name] = newBytes; }
+  };
+}
+function cmdZipRename(file, entry, newName, label){
+  const zip = file.zip;
+  const oldName = entry.name;
+  return {
+    label,
+    undo(){
+      entry.name = oldName;
+      zipMoveOverride(zip, newName, oldName);
+      for (const f of state.files){
+        const r = f.zipEntryRef;
+        if (r && r.jarFile === file && r.entryName === newName) r.entryName = oldName;
+      }
+      file.zipNodes = null;
+    },
+    redo(){
+      entry.name = newName;
+      zipMoveOverride(zip, oldName, newName);
+      for (const f of state.files){
+        const r = f.zipEntryRef;
+        if (r && r.jarFile === file && r.entryName === oldName) r.entryName = newName;
+      }
+      file.zipNodes = null;
+    }
+  };
+}
+/* image edit inside an archive: write PNG bytes back, renaming the entry to .png
+   when it was another format (gif/jpg/...) and the target name is free */
+function cmdZipImageEdit(file, entry, oldBytes, newBytes, label){
+  const zip = file.zip;
+  const oldName = entry.name;
+  let newName = null;
+  const ext = extOf(oldName);
+  if (ext !== '.png'){
+    const cand = oldName.slice(0, oldName.length - ext.length) + '.png';
+    if (!zipFindEntry(zip, cand)) newName = cand;
+  }
+  return {
+    label,
+    undo(){
+      delete zip.overrides[newName || oldName];
+      zipRestoreOverride(zip, oldName, oldBytes);
+      if (newName) entry.name = oldName;
+      file.zipNodes = null;
+    },
+    redo(){
+      if (newName){
+        entry.name = newName;
+        zipMoveOverride(zip, oldName, newName);
+      }
+      zip.overrides[newName || oldName] = newBytes;
+      file.zipNodes = null;
+    }
+  };
+}
+/* ---------------- colored code editor (shared) ---------------- */
+function openCodeEditor(opts){
+  // opts: { path, meta, text, lang, saveLabel, onSave(newText) }
+  const d = openDialog(opts.title || 'Edit code', `
+    <div class="code-path">${escapeHtml(opts.path)} <span class="code-meta">\u00b7 ${escapeHtml(opts.meta || '')} \u00b7 ${LANG_LABELS[opts.lang] || 'Plain text'}</span></div>
+    <div class="code-wrap" id="code-wrap">
+      <pre class="code-hl" id="code-hl" aria-hidden="true"></pre>
+      <textarea id="code-edit" class="code-edit" spellcheck="false" wrap="off" data-lang="${escapeHtml(opts.lang || 'generic')}"></textarea>
+    </div>`);
+  dialogEl.classList.add('wide');
+  const ta = d.querySelector('#code-edit');
+  const pre = d.querySelector('#code-hl');
+  const paintHl = () => {
+    const html = highlight(ta.value, opts.lang);
+    if (html === null){ pre.style.display = 'none'; ta.classList.add('plain'); return; }
+    pre.style.display = 'block';
+    ta.classList.remove('plain');
+    pre.innerHTML = html + '\n';
+  };
+  ta.value = opts.text;
+  paintHl();
+  let raf = 0;
+  ta.addEventListener('input', () => {
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; paintHl(); });
+  });
+  ta.addEventListener('scroll', () => {
+    pre.scrollTop = ta.scrollTop;
+    pre.scrollLeft = ta.scrollLeft;
+  });
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab'){
+      e.preventDefault();
+      ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new Event('input'));
+    } else if (e.ctrlKey && (e.key === 's' || e.key === 'S')){
+      e.preventDefault();
+      d.querySelector('#code-save').click();
+    } else if (!(e.ctrlKey || e.metaKey || e.altKey)) e.stopPropagation();
+  });
+  const foot = d.querySelector('#dialog-foot');
+  addDialogButton(foot, 'Cancel', '', closeDialog);
+  const saveBtn = addDialogButton(foot, opts.saveLabel || 'Save code', 'primary', () => opts.onSave(ta.value));
+  saveBtn.id = 'code-save';
+  ta.focus();
+  ta.setSelectionRange(0, 0);
+  return d;
+}
+/* code editor for archive text entries (json / mcmeta / toml / properties / ...) */
+function openZipCodeEditor(ref){
+  const { file, entry } = ref;
+  const name = entry.name;
+  status(`Opening ${name}\u2026`, true);
+  (async () => {
+    let bytes;
+    try { bytes = hasOwnKey(file.zip.overrides, name) ? file.zip.overrides[name] : await zipExtract(file.zip, entry); }
+    catch (err){ status(`Failed to open ${name}: ${err.message || err}`); return; }
+    const oldBytes = bytes;
+    const hadOverride = hasOwnKey(file.zip.overrides, name);
+    const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes).replace(/^\uFEFF/, '');
+    openCodeEditor({
+      path: name,
+      meta: `${file.name} \u00b7 ${fmtSize(bytes.length)}`,
+      text,
+      lang: codeLangFor(name),
+      onSave: (newText) => {
+        const newBytes = new TextEncoder().encode(newText);
+        closeDialog();
+        if (bytesEqual(newBytes, oldBytes)){ status('No changes'); return; }
+        const cmd = cmdZipOverride(file, name, hadOverride ? oldBytes : undefined, newBytes, 'Edit ' + name);
+        cmd.redo();
+        pushCmd(file, cmd);
+        status(`Edited ${name} \u2014 use Save to write the ${extOf(file.name) === '.zip' ? 'archive' : 'jar'}`);
+      }
+    });
+  })();
+}
+/* code editor for standalone text/code files opened into the workspace */
+function openStandaloneCodeEditor(f){
+  openCodeEditor({
+    path: f.name,
+    meta: `workspace file \u00b7 ${fmtSize(f.size)}`,
+    text: f.code.text,
+    lang: codeLangFor(f.name),
+    onSave: (newText) => {
+      closeDialog();
+      if (newText === f.code.text){ status('No changes'); return; }
+      const old = f.code.text;
+      const cmd = {
+        label: 'Edit ' + f.name,
+        undo(){ f.code.text = old; },
+        redo(){ f.code.text = newText; }
+      };
+      cmd.redo();
+      pushCmd(f, cmd);
+      status(`Edited ${f.name} \u2014 use Save to download it`);
+    }
+  });
+}
+
+/* ---------------- image editor (shared) ---------------- */
+async function decodeImageSource(bytes){
+  if (typeof createImageBitmap === 'function'){
+    try { return await createImageBitmap(new Blob([bytes])); } catch { /* fall back to <img> */ }
+  }
+  const url = URL.createObjectURL(new Blob([bytes]));
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => {
+      img.onload = () => res();
+      img.onerror = () => rej(new Error('Unsupported image data'));
+      img.src = url;
+    });
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+}
+function canvasToPngBytes(c){
+  return new Promise((res, rej) => {
+    try {
+      c.toBlob((b) => {
+        if (!b){ rej(new Error('PNG encoding failed')); return; }
+        b.arrayBuffer().then(buf => res(new Uint8Array(buf)), rej);
+      }, 'image/png');
+    } catch (err){ rej(err); }
+  });
+}
+function applyImageOp(src, op){
+  const w = src.width, h = src.height;
+  const out = document.createElement('canvas');
+  const ctx = out.getContext('2d');
+  if (op.t === 'rot'){
+    out.width = h; out.height = w;
+    ctx.translate(h / 2, w / 2);
+    ctx.rotate(op.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    ctx.drawImage(src, -w / 2, -h / 2);
+    return out;
+  }
+  if (op.t === 'fliph'){ out.width = w; out.height = h; ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(src, 0, 0); return out; }
+  if (op.t === 'flipv'){ out.width = w; out.height = h; ctx.translate(0, h); ctx.scale(1, -1); ctx.drawImage(src, 0, 0); return out; }
+  if (op.t === 'scale'){
+    const nw = Math.max(1, Math.round(w * op.f)), nh = Math.max(1, Math.round(h * op.f));
+    if (nw > 4096 || nh > 4096) return src;
+    out.width = nw; out.height = nh;
+    ctx.imageSmoothingEnabled = false; // nearest neighbour: keeps pixel art crisp
+    ctx.drawImage(src, 0, 0, nw, nh);
+    return out;
+  }
+  out.width = w; out.height = h;
+  ctx.drawImage(src, 0, 0);
+  const im = ctx.getImageData(0, 0, w, h);
+  const px = im.data;
+  if (op.t === 'gray'){
+    for (let i = 0; i < px.length; i += 4){
+      const v = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) | 0;
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+  } else if (op.t === 'invert'){
+    for (let i = 0; i < px.length; i += 4){
+      px[i] = 255 - px[i]; px[i + 1] = 255 - px[i + 1]; px[i + 2] = 255 - px[i + 2];
+    }
+  } else if (op.t === 'bright'){
+    const f = op.f;
+    for (let i = 0; i < px.length; i += 4){
+      px[i] = Math.min(255, px[i] * f) | 0;
+      px[i + 1] = Math.min(255, px[i + 1] * f) | 0;
+      px[i + 2] = Math.min(255, px[i + 2] * f) | 0;
+    }
+  }
+  ctx.putImageData(im, 0, 0);
+  return out;
+}
+async function openImageEditor(cfg){
+  // cfg: { path, meta, bytes, title, archive, onSave(newBytes) }
+  let src;
+  try { src = await decodeImageSource(cfg.bytes); }
+  catch (err){
+    const d = openDialog('Could not open image', `<p class="err-text">${escapeHtml(String(err.message || err))}</p>`);
+    addDialogButton(d.querySelector('#dialog-foot'), 'OK', 'primary', closeDialog);
+    status(`Failed to open ${cfg.path}`);
+    return;
+  }
+  const W = src.width, H = src.height;
+  const note = extOf(cfg.path) !== '.png'
+    ? `<p style="color:#6e6e6e;font-size:12px;margin:8px 0 0">Saving writes PNG image data${cfg.archive ? ' (the entry is renamed to .png)' : ' (saved as .png)'}.</p>`
+    : '';
+  const d = openDialog(cfg.title || 'Edit image', `
+    <div class="code-path">${escapeHtml(cfg.path)} <span class="code-meta">\u00b7 ${escapeHtml(cfg.meta || '')} \u00b7 ${W}\u00d7${H} pixels</span></div>
+    <div class="img-stage"><canvas id="img-canvas" width="${W}" height="${H}"></canvas></div>
+    <div class="img-info" id="img-info"></div>
+    <div class="img-tools" id="img-tools"></div>${note}`);
+  const canvas = d.querySelector('#img-canvas');
+  const cctx = canvas.getContext('2d');
+  const base = document.createElement('canvas');
+  base.width = W; base.height = H;
+  base.getContext('2d').drawImage(src, 0, 0);
+  let ops = [];
+  const info = d.querySelector('#img-info');
+  const fit = () => {
+    const m = Math.max(canvas.width, canvas.height);
+    const s = m <= 32 ? 8 : m <= 64 ? 4 : m <= 128 ? 2 : 1;
+    canvas.style.width = (canvas.width * s) + 'px';
+    canvas.style.height = (canvas.height * s) + 'px';
+  };
+  const paint = () => {
+    let c = base;
+    for (const op of ops) c = applyImageOp(c, op);
+    canvas.width = c.width; canvas.height = c.height;
+    cctx.drawImage(c, 0, 0);
+    fit();
+    info.textContent = `${W}\u00d7${H} \u2192 ${canvas.width}\u00d7${canvas.height}` +
+      (ops.length ? ` \u00b7 ${ops.length} edit${ops.length > 1 ? 's' : ''}` : ' \u00b7 original');
+  };
+  const tools = [
+    { l: 'Rotate L', t: 'rot', dir: -1 }, { l: 'Rotate R', t: 'rot', dir: 1 },
+    { l: 'Flip H', t: 'fliph' }, { l: 'Flip V', t: 'flipv' },
+    { l: 'Zoom \u2212', t: 'scale', f: 0.5 }, { l: 'Zoom +', t: 'scale', f: 2 },
+    { l: 'Grayscale', t: 'gray' }, { l: 'Invert', t: 'invert' },
+    { l: 'Bright +', t: 'bright', f: 1.25 }, { l: 'Bright \u2212', t: 'bright', f: 0.8 }
+  ];
+  const bar = d.querySelector('#img-tools');
+  for (const t of tools){
+    const b = document.createElement('button');
+    b.className = 'btn tool-btn';
+    b.textContent = t.l;
+    b.addEventListener('click', () => { ops.push(t); paint(); });
+    bar.appendChild(b);
+  }
+  const reset = document.createElement('button');
+  reset.className = 'btn tool-btn';
+  reset.textContent = 'Reset';
+  reset.addEventListener('click', () => { ops = []; paint(); });
+  bar.appendChild(reset);
+  paint();
+  const foot = d.querySelector('#dialog-foot');
+  addDialogButton(foot, 'Cancel', '', closeDialog);
+  addDialogButton(foot, 'Save image', 'primary', () => {
+    let c = base;
+    for (const op of ops) c = applyImageOp(c, op);
+    canvasToPngBytes(c).then(b => cfg.onSave(b))
+      .catch(err => status(`Save failed: ${err.message || err}`));
+  });
+}
+/* image editor for archive entries */
+function openZipImageEditor(ref){
+  const { file, entry } = ref;
+  const name = entry.name;
+  status(`Opening ${name}\u2026`, true);
+  (async () => {
+    let bytes;
+    try { bytes = hasOwnKey(file.zip.overrides, name) ? file.zip.overrides[name] : await zipExtract(file.zip, entry); }
+    catch (err){ status(`Failed to open ${name}: ${err.message || err}`); return; }
+    const hadOverride = hasOwnKey(file.zip.overrides, name);
+    openImageEditor({
+      path: name,
+      meta: `${file.name} \u00b7 ${fmtSize(bytes.length)}`,
+      bytes,
+      archive: true,
+      onSave: (newBytes) => {
+        closeDialog();
+        if (bytesEqual(newBytes, bytes)){ status('No changes'); return; }
+        const cmd = cmdZipImageEdit(file, entry, hadOverride ? bytes : undefined, newBytes, 'Edit image ' + name);
+        cmd.redo();
+        pushCmd(file, cmd);
+        status(`Edited ${name} \u2014 use Save to write the ${extOf(file.name) === '.zip' ? 'archive' : 'jar'}`);
+      }
+    }).catch(err => status(`Failed to open ${name}: ${err.message || err}`));
+  })();
+}
+/* image editor for standalone image files in the workspace */
+function openStandaloneImageEditor(f){
+  openImageEditor({
+    path: f.name,
+    meta: `workspace file \u00b7 ${fmtSize(f.size)}`,
+    bytes: f.image.edited ? f.image.bytes : f.image.origBytes,
+    onSave: (newBytes) => {
+      closeDialog();
+      if (bytesEqual(newBytes, f.image.bytes)){ status('No changes'); return; }
+      const old = { bytes: f.image.bytes, edited: f.image.edited, name: f.name };
+      let newName = f.name;
+      if (extOf(f.name) !== '.png') newName = f.name.slice(0, -extOf(f.name).length) + '.png';
+      const cmd = {
+        label: 'Edit image ' + old.name,
+        undo(){ f.image.bytes = old.bytes; f.image.edited = old.edited; f.name = old.name; },
+        redo(){ f.image.bytes = newBytes; f.image.edited = true; f.name = newName; }
+      };
+      cmd.redo();
+      pushCmd(f, cmd);
+      status(`Edited ${f.name} \u2014 use Save to download it`);
+    }
+  }).catch(err => status(`Failed to open ${f.name}: ${err.message || err}`));
+}
+
+/* ---------------- Add File / Add Code ---------------- */
+function pickAddFile(){
+  if (!zipTargetFile()){ status('Open a .jar or .zip archive first, then select it'); return; }
+  addFileInput.click();
+}
+const CODE_TYPES = [
+  { id: 'json', label: 'JSON', ext: '.json', color: '#7d54c7', glyph: '{ }',
+    tpl: '{\n  "name": "new_item",\n  "count": 1,\n  "enabled": true\n}\n' },
+  { id: 'mcmeta', label: 'mcmeta', ext: '.mcmeta', color: '#7d54c7', glyph: '{ }',
+    tpl: '{\n  "pack": {\n    "pack_format": 48,\n    "description": "Made with MDT Studio"\n  }\n}\n' },
+  { id: 'mcfunction', label: 'mcfunction', ext: '.mcfunction', color: '#16a08c', glyph: 'FN',
+    tpl: '# New mcfunction script\nsay Built with MDT Studio\ntellraw @a {"text":"Hello!","color":"aqua"}\n' },
+  { id: 'toml', label: 'TOML', ext: '.toml', color: '#cb6b16', glyph: 'CFG',
+    tpl: '# Configuration\n[general]\nenabled = true\nmax_size = 16\nname = "config"\n' },
+  { id: 'yaml', label: 'YAML', ext: '.yml', color: '#c2539e', glyph: 'YML',
+    tpl: '# Configuration\ngeneral:\n  enabled: true\n  max_size: 16\n' },
+  { id: 'properties', label: 'properties', ext: '.properties', color: '#8d6e63', glyph: 'PRP',
+    tpl: '# Settings\nenabled=true\nmaxSize=16\nname=value\n' },
+  { id: 'txt', label: 'Text', ext: '.txt', color: '#5b6b7a', glyph: 'TXT',
+    tpl: 'New text file\n' },
+  { id: 'snbt', label: 'SNBT', ext: '.snbt', color: '#2a8fd6', glyph: 'SNBT',
+    tpl: '{\n  custom_name: "New item",\n  damage: 10,\n  enchantments: [{ id: "sharpness", lvl: 5s }]\n}\n' }
+];
+function codeTypeById(id){ return CODE_TYPES.find(t => t.id === id) || CODE_TYPES[0]; }
+function openAddCodeDialog(){
+  const file = zipTargetFile();
+  if (!file){ status('Open a .jar or .zip archive first, then select it'); return; }
+  const prefix = entryPrefixFor(file);
+  let chosen = CODE_TYPES[0];
+  const cells = CODE_TYPES.map((t, i) => `<div class="typecell${i === 0 ? ' sel' : ''}" data-code="${t.id}" title="${t.ext}">
+      <span class="icon" style="background:${t.color}">${t.glyph}</span><span>${t.label}</span></div>`).join('');
+  const d = openDialog('Add Code File', `
+    <label>Code type</label><div class="typegrid" id="code-typegrid">${cells}</div>
+    <label>File name</label>
+    <input type="text" id="addcode-name" placeholder="new_file \u2014 the extension is added automatically">
+    <label>Starter content (editable)</label>
+    <textarea id="addcode-tpl" class="tpl-preview" spellcheck="false"></textarea>
+    <div class="err-text" id="addcode-err"></div>`);
+  const errEl = d.querySelector('#addcode-err');
+  const nameInput = d.querySelector('#addcode-name');
+  const tpl = d.querySelector('#addcode-tpl');
+  tpl.value = chosen.tpl;
+  const grid = d.querySelector('#code-typegrid');
+  grid.addEventListener('click', (e) => {
+    const cell = e.target.closest('.typecell');
+    if (!cell) return;
+    grid.querySelectorAll('.typecell').forEach(c => c.classList.remove('sel'));
+    cell.classList.add('sel');
+    chosen = codeTypeById(cell.dataset.code);
+    tpl.value = chosen.tpl;
+    nameInput.placeholder = `new_file${chosen.ext}`;
+  });
+  const foot = d.querySelector('#dialog-foot');
+  addDialogButton(foot, 'Cancel', '', closeDialog);
+  addDialogButton(foot, 'Create', 'primary', () => {
+    errEl.textContent = '';
+    let name = nameInput.value.trim() || 'new_file';
+    if (name.endsWith('/') || name.includes('//') || name.includes('\\')){
+      errEl.textContent = 'Name must not contain backslashes or empty path parts';
+      nameInput.focus();
+      return;
+    }
+    if (!name.toLowerCase().endsWith(chosen.ext)) name += chosen.ext;
+    const finalName = zipUniqueEntryName(file.zip, prefix + name);
+    const bytes = new TextEncoder().encode(tpl.value);
+    const idx = zipAddEntry(file, finalName, bytes, 'Add ' + finalName);
+    closeDialog();
+    openZipCodeEditor({ file, idx, entry: file.zip.entries[idx] });
+    status(`Created ${finalName} in ${file.name}`);
+  });
+  nameInput.focus();
+  nameInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter'){ e.preventDefault(); foot.querySelector('.primary').click(); }
+  });
+}
+/* serialize an archive file: fold in edited text entries (overrides) and any
+   entry trees that are still open, then rebuild the zip */
+async function serializeZipFile(file){
+  const zip = file.zip;
+  const saved = [];
+  for (const f of state.files){
+    const r = f.zipEntryRef;
+    if (r && r.jarFile === file){
+      try {
+        const { blob } = await buildSaveBlob(f);
+        zip.overrides[r.entryName] = new Uint8Array(await blob.arrayBuffer());
+        saved.push(f);
+      } catch { /* leave the original entry untouched */ }
+    }
+  }
+  const entries = [];
+  for (const e of zip.entries){
+    let data = Object.prototype.hasOwnProperty.call(zip.overrides, e.name) ? zip.overrides[e.name] : null;
+    if (!data){
+      try { data = await zipExtract(zip, e); }
+      catch (err){ throw new Error(`Cannot read entry ${e.name}: ${err.message || err}`); }
+    }
+    entries.push({ name: e.name, data });
+  }
+  const bytes = await buildZipArchive(entries);
+  return { bytes, saved };
+}
+function zipEntryIcon(name){
+  const kind = zipEntryKind(name);
+  const ext = extOf(name);
+  if (kind === 'snbt') return `<span class="icon" style="background:#2a8fd6">SNBT</span>`;
+  if (kind === 'nbt') return `<span class="icon file">MDT</span>`;
+  if (kind === 'image') return `<span class="icon" style="background:#b58900">IMG</span>`;
+  if (ext === '.json' || ext === '.jsonc' || ext === '.mcmeta') return `<span class="icon" style="background:#7d54c7">{ }</span>`;
+  if (kind === 'text') return `<span class="icon" style="background:#16a08c">TXT</span>`;
+  if (ext === '.class') return `<span class="icon" style="background:#9e9e9e">JVM</span>`;
+  return `<span class="icon" style="background:#9e9e9e">\u00b7</span>`;
+}
+
+/* region chunk wrapper nodes (lightweight, parsed lazily) */
+function buildChunkNodes(file){
+  const r = file.region;
+  const nodes = new Array(1024).fill(null);
+  r.chunks.forEach((chunk, i) => {
+    if (!chunk) return;
+    const t = new Tag(TAG_COMPOUND, `Chunk (${chunk.x}, ${chunk.z})`, null);
+    t.meta = { chunk };
+    t.__file = file;
+    t.__parent = file;
+    nodes[i] = t;
+  });
+  file.chunkNodes = nodes;
+}
+function topNodesForFile(file){
+  if (file.kind === 'region'){
+    if (!file.chunkNodes) buildChunkNodes(file);
+    return file.chunkNodes.filter(Boolean);
+  }
+  if (file.kind === 'zip'){
+    if (!file.zipNodes){
+      file.zipNodes = file.zip.entries
+        .map((e, i) => ({ zipRef: { file, idx: i, entry: e } }))
+        .filter(n => !n.zipRef.entry.name.endsWith('/'));
+    }
+    return file.zipNodes;
+  }
+  if (file.kind === 'code' || file.kind === 'image') return []; // edited in the editor dialog, no tree children
+  return [file.root];
+}
+
+/* node kinds: Tag | fileRef {file} | elemRef {arr, i} | moreRef {host} | errRef {chunk} */
+function nodeKey(node){
+  if (node instanceof Tag) return 't' + node.id;
+  if (node.fileRef) return 'f' + node.fileRef.id;
+  if (node.elemRef) return 't' + node.elemRef.arr.id + '#' + node.elemRef.i;
+  if (node.moreRef) return 'more' + node.moreRef.id;
+  if (node.errRef) return 'err' + node.errRef.id;
+  if (node.zipRef) return 'z' + node.zipRef.file.id + '_' + node.zipRef.idx;
+  if (node.zipMoreRef) return 'zmore' + node.zipMoreRef.id;
+  return 'unk';
+}
+
+const ICON_COLORS = {
+  1:['#b58900','B'], 2:['#cb6b16','S'], 3:['#d64541','I'], 4:['#c2539e','L'],
+  5:['#6e9c22','F'], 6:['#2a8fd6','D'], 7:['#8d6e63','BA'], 8:['#3c78c3','T'],
+  9:['#16a08c','[]'], 10:['#7d54c7','{}'], 11:['#a0522d','IA'], 12:['#9b2226','LA']
+};
+function iconHtml(type, extraCls){
+  if (extraCls === 'file') return `<span class="icon file">MDT</span>`;
+  const ic = ICON_COLORS[type] || ['#888', '?'];
+  return `<span class="icon" style="background:${ic[0]}">${ic[1]}</span>`;
+}
+
+function valuePreview(tag){
+  switch (tag.type){
+    case TAG_BYTE:   return `${tag.value}b`;
+    case TAG_SHORT:  return `${tag.value}s`;
+    case TAG_INT:    return `${tag.value}`;
+    case TAG_LONG:   return `${tag.value}L`;
+    case TAG_FLOAT:  return `${fmtFloat(tag.value, true)}f`;
+    case TAG_DOUBLE: return `${fmtFloat(tag.value, false)}d`;
+    case TAG_STRING: {
+      let s = tag.value;
+      let shown = JSON.stringify(s.length > 90 ? s.slice(0, 90) + '\u2026' : s);
+      return shown;
+    }
+    case TAG_BYTE_ARRAY: return `${tag.value.length} elements`;
+    case TAG_INT_ARRAY:  return `${tag.value.length} elements`;
+    case TAG_LONG_ARRAY: return `${tag.value.length} elements`;
+    case TAG_LIST:    return tag.value.items.length ? `${tag.value.items.length} entries` : '(empty list)';
+    case TAG_COMPOUND: return tag.value.length ? `${tag.value.length} entries` : '(empty)';
+    default: return '';
+  }
+}
+function elemValue(arr, i){
+  const v = arr.value[i];
+  if (arr.type === TAG_BYTE_ARRAY) return `${v > 127 ? v - 256 : v}b`;
+  if (arr.type === TAG_LONG_ARRAY) return `${v}L`;
+  return `${v}`;
+}
+function elemScalarType(arr){
+  if (arr.type === TAG_BYTE_ARRAY) return TAG_BYTE;
+  if (arr.type === TAG_LONG_ARRAY) return TAG_LONG;
+  return TAG_INT;
+}
+function typeName(tag){ return TAG_NAMES[tag.type] || '?'; }
+
+/* selection path text */
+function nodePath(node){
+  const parts = [];
+  let cur = node;
+  while (cur){
+    if (cur instanceof Tag){
+      const isWrapper = cur.meta && cur.meta.chunk;
+      parts.unshift(isWrapper ? cur.name : (cur.name || (cur.__parent instanceof Tag ? '(unnamed)' : '(root)')));
+      cur = cur.__parent;
+      continue;
+    }
+    if (cur.elemRef){ parts.unshift('[' + cur.elemRef.i + ']'); cur = cur.elemRef.arr; continue; }
+    if (cur.zipRef){ parts.unshift(cur.zipRef.entry.name); cur = { fileRef: cur.zipRef.file }; continue; }
+    if (cur.fileRef){ parts.unshift(cur.fileRef.name); break; }
+    break;
+  }
+  return parts.filter(Boolean).join(' \u2192 ');
+}
+
+/* ---------------- visible rows (flattened tree) ---------------- */
+function visibleRows(){
+  const rows = [];
+  for (const f of state.files){
+    const fNode = { fileRef: f };
+    const fKey = nodeKey(fNode);
+    rows.push({ node: fNode, key: fKey, depth: 0, kind: 'file',
+      expanded: state.expanded.has(fKey),
+      hasChildren: f.kind !== 'code' && f.kind !== 'image' });
+    if (state.expanded.has(fKey)){
+      const top = topNodesForFile(f);
+      if (f.kind === 'zip' && top.length > CHILD_CAP){
+        pushChildRows(rows, f, top.slice(0, CHILD_CAP), 1);
+        rows.push({ node: { zipMoreRef: { file: f, count: top.length - CHILD_CAP, id: 'zm' + f.id } },
+          key: 'zmore' + f.id, depth: 1, kind: 'zipmore', hasChildren: false });
+      } else pushChildRows(rows, f, top, 1);
+    }
+  }
+  return rows;
+}
+function pushChildRows(rows, parent, children, depth){
+  if (parent instanceof Tag){
+    if (parent.type === TAG_COMPOUND) children = parent.value;
+    else if (parent.type === TAG_LIST) children = parent.value.items;
+    else if (ARRAY_TYPES.has(parent.type)){
+      const arr = parent, len = arr.value.length, cap = Math.min(len, CHILD_CAP);
+      for (let i = 0; i < cap; i++){
+        const eNode = { elemRef: { arr, i } };
+        rows.push({ node: eNode, key: nodeKey(eNode), depth, kind: 'elem', hasChildren: false });
+      }
+      if (len > cap){
+        const mNode = { moreRef: { host: arr, count: len - cap, id: 'm' + arr.id } };
+        rows.push({ node: mNode, key: nodeKey(mNode), depth, kind: 'more', hasChildren: false });
+      }
+      return;
+    }
+  }
+  for (const child of children){
+    if (child.zipRef){
+      rows.push({ node: child, key: nodeKey(child), depth, kind: 'zipentry', hasChildren: false });
+      continue;
+    }
+    const key = nodeKey(child);
+    const isWrapper = child instanceof Tag && child.meta && child.meta.chunk;
+    let hasChildren = false, kind = 'tag';
+    if (child instanceof Tag){
+      if (child.type === TAG_COMPOUND || child.type === TAG_LIST || ARRAY_TYPES.has(child.type)) hasChildren = true;
+    }
+    if (isWrapper && child.meta.chunk.corrupt) { hasChildren = false; }
+    rows.push({ node: child, key, depth, kind, hasChildren, expanded: state.expanded.has(key) });
+    if (hasChildren && state.expanded.has(key)){
+      if (isWrapper && !child.meta.chunk.parsed){
+        // not parsed yet; children unknown - handled by expand flow
+        continue;
+      }
+      if (isWrapper && child.value === null){
+        child.value = child.meta.chunk.root.value;
+        assignParents(child, child.__file, child.__parent);
+      }
+      if (isWrapper && child.meta.chunk.corrupt){
+        const eNode = { errRef: { chunk: child.meta.chunk, id: 'e' + child.id } };
+        rows.push({ node: eNode, key: nodeKey(eNode), depth: depth + 1, kind: 'err', hasChildren: false });
+        continue;
+      }
+      let kids;
+      if (isWrapper) kids = child.value;
+      else if (child.type === TAG_COMPOUND) kids = child.value;
+      else if (child.type === TAG_LIST) kids = child.value.items;
+      else if (ARRAY_TYPES.has(child.type)) kids = child.value;
+      else kids = null;
+      if (kids){
+        if (kids.length > CHILD_CAP){
+          const shown = kids.slice(0, CHILD_CAP);
+          pushChildRows(rows, child, shown, depth + 1);
+          const mNode = { moreRef: { host: child, count: kids.length - CHILD_CAP, id: 'm' + child.id } };
+          rows.push({ node: mNode, key: nodeKey(mNode), depth: depth + 1, kind: 'more', hasChildren: false });
+        } else pushChildRows(rows, child, kids, depth + 1);
+      }
+    }
+  }
+}
+function rowLabel(node){
+  if (node.fileRef) return null;
+  if (node.elemRef) return `[${node.elemRef.i}]`;
+  if (node.moreRef) return null;
+  if (node.errRef) return null;
+  return node.name;
+}
+
+/* ---------------- DOM render ---------------- */
+const treeEl = document.getElementById('tree');
+const welcomeEl = document.getElementById('welcome');
+const statusMsgEl = document.getElementById('status-msg');
+const statusPathEl = document.getElementById('status-path');
+const statusFilesEl = document.getElementById('status-files');
+const docTitleEl = document.getElementById('doc-title');
+
+function render(){
+  welcomeEl.style.display = state.files.length ? 'none' : 'flex';
+  treeEl.style.display = state.files.length ? 'block' : 'none';
+  const rows = visibleRows();
+  treeEl.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (const row of rows) frag.appendChild(buildRowEl(row));
+  treeEl.appendChild(frag);
+  updateTitle();
+  updateStatus(rows);
+  updateToolbarState();
+}
+function buildRowEl(row){
+  const el = document.createElement('div');
+  el.className = 'row' + (row.key === state.selectedKey ? ' selected' : '');
+  el.dataset.key = row.key;
+  el.style.paddingLeft = (row.depth * 19 + 4) + 'px';
+
+  const tw = document.createElement('span');
+  tw.className = 'twisty' + (row.expanded ? ' open' : '') + (row.hasChildren ? '' : ' leaf');
+  tw.dataset.act = 'twisty';
+  el.appendChild(tw);
+
+  let icon, name, val, meta;
+  const n = row.node;
+  if (row.kind === 'file'){
+    const fr = n.fileRef;
+    if (fr.kind === 'code') icon = `<span class="icon" style="background:#16a08c">TXT</span>`;
+    else if (fr.kind === 'image') icon = `<span class="icon" style="background:#b58900">IMG</span>`;
+    else icon = iconHtml(0, 'file');
+    name = `<span class="name">${escapeHtml(n.fileRef.name)}</span>`;
+    let badge, countTxt = '';
+    if (fr.kind === 'region'){
+      badge = compBadge(fr.comp);
+      countTxt = ` \u00b7 ${fr.region.chunks.filter(Boolean).length} chunks`;
+    } else if (fr.kind === 'zip'){
+      badge = extOf(fr.name) === '.jar' ? 'JAR' : 'ZIP';
+      countTxt = ` \u00b7 ${fr.zip.entries.filter(e => !e.name.endsWith('/')).length} entries`;
+    } else if (fr.kind === 'code'){
+      badge = 'CODE';
+    } else if (fr.kind === 'image'){
+      badge = 'IMAGE';
+    } else {
+      badge = compBadge(fr.comp);
+    }
+    meta = `${badge} \u00b7 ${fmtSize(fr.size)}` + countTxt;
+    el.classList.add('plain');
+    if (fr.kind === 'code' || fr.kind === 'image') el.title = 'Double-click to edit this file';
+  } else if (row.kind === 'elem'){
+    const { arr, i } = n.elemRef;
+    icon = iconHtml(arr.type === TAG_BYTE_ARRAY ? TAG_BYTE : arr.type === TAG_LONG_ARRAY ? TAG_LONG : TAG_INT);
+    name = `<span class="name idx">[${i}]</span>`;
+    val = elemValue(arr, i);
+  } else if (row.kind === 'more'){
+    name = `<span class="name idx">\u2026 ${n.moreRef.count.toLocaleString()} more not shown</span>`;
+    val = '';
+    el.classList.add('plain');
+  } else if (row.kind === 'err'){
+    name = `<span class="name idx">\u26a0 unreadable chunk</span>`;
+    val = escapeHtml(n.errRef.chunk.corrupt || '');
+    el.classList.add('plain');
+  } else if (row.kind === 'zipentry'){
+    const e = n.zipRef.entry;
+    const kind = zipEntryKind(e.name);
+    icon = zipEntryIcon(e.name);
+    name = `<span class="name">${escapeHtml(e.name)}</span>`;
+    val = fmtSize(e.usize) + (n.zipRef.file.zip.overrides[e.name] ? ' \u00b7 edited' : '');
+    el.classList.add('plain');
+    el.title = kind === 'text' ? 'Double-click to edit this code'
+      : kind === 'image' ? 'Double-click to edit this image'
+      : kind === 'other' ? 'Double-click to extract this entry'
+      : 'Double-click to open this entry';
+  } else if (row.kind === 'zipmore'){
+    name = `<span class="name idx">\u2026 ${n.zipMoreRef.count.toLocaleString()} more entries not shown</span>`;
+    val = '';
+    el.classList.add('plain');
+  } else {
+    const tag = n;
+    icon = iconHtml(tag.type);
+    const isWrapper = tag.meta && tag.meta.chunk;
+    const parent = tag.__parent;
+    const inList = parent instanceof Tag && parent.type === TAG_LIST;
+    const nm = inList ? `<span class="name idx">#${parent.value.items.indexOf(tag)}</span>`
+      : tag.name ? `<span class="name">${escapeHtml(tag.name)}</span>`
+      : (parent ? `<span class="name idx">(unnamed)</span>` : `<span class="name">(root)</span>`);
+    name = nm;
+    val = isWrapper ? `${tag.meta.chunk.comp === 3 ? 'raw' : tag.meta.chunk.comp === 1 ? 'gzip' : 'zlib'}`
+      : valuePreview(tag);
+    if (tag.type === TAG_STRING) el.title = tag.value;
+  }
+  el.insertAdjacentHTML('beforeend', icon);
+  if (name) el.insertAdjacentHTML('beforeend', name);
+  if (val != null && val !== '') el.insertAdjacentHTML('beforeend', `<span class="val">${escapeHtml(val)}</span>`);
+  if (meta) el.insertAdjacentHTML('beforeend', `<span class="filemeta">${meta}</span>`);
+  const fileOf = nodeFile(n);
+  if (fileOf && fileOf.modified && row.depth === 0){
+    el.insertAdjacentHTML('beforeend', `<span class="moddot" title="Unsaved changes">\u25cf</span>`);
+  }
+  return el;
+}
+function nodeFile(node){
+  if (node.fileRef) return node.fileRef;
+  if (node.zipRef) return node.zipRef.file; // entry rows belong to their archive (for undo/redo)
+  if (node.zipMoreRef) return node.zipMoreRef.file;
+  if (node.elemRef) return node.elemRef.arr.__file;
+  if (node.moreRef) return node.moreRef.host.__file;
+  if (node.errRef) return null;
+  if (node instanceof Tag) return node.__file;
+  return null;
+}
+
+function updateTitle(){
+  const mod = state.files.filter(f => f.modified).length;
+  docTitleEl.textContent = state.files.length
+    ? (mod ? `${mod} file${mod > 1 ? 's' : ''} with unsaved changes` : 'All changes saved')
+    : '';
+  document.title = 'MDT Studio' + (state.files.length ? ` \u2014 ${state.files.length} file${state.files.length > 1 ? 's' : ''}` : '');
+}
+function updateStatus(rows){
+  const modCount = state.files.filter(f => f.modified).length;
+  statusFilesEl.textContent = state.files.length
+    ? `${state.files.length} file${state.files.length > 1 ? 's' : ''}${modCount ? ` \u00b7 ${modCount} modified` : ''}` : '';
+  const sel = rows.find(r => r.key === state.selectedKey);
+  statusPathEl.textContent = sel ? nodePath(sel.node) : '';
+}
+let statusTimer = null;
+function status(msg, sticky){
+  statusMsgEl.textContent = msg;
+  clearTimeout(statusTimer);
+  if (!sticky) statusTimer = setTimeout(() => { statusMsgEl.textContent = 'Ready.'; }, 6000);
+}
+
+/* ================================================================
+ *  Undo / redo (per-file command stacks)
+ * ================================================================ */
+function pushCmd(file, cmd, hostTag){
+  file.modified = true;
+  const zr = file.zipEntryRef;
+  if (zr && zr.jarFile) zr.jarFile.modified = true; // entry edits mark the archive
+  file.undo.push(cmd);
+  if (file.undo.length > 250) file.undo.shift();
+  file.redo.length = 0;
+  if (hostTag){
+    // mark the owning chunk (if any) so region saves know it changed
+    let cur = hostTag;
+    while (cur instanceof Tag && cur.__parent instanceof Tag) cur = cur.__parent;
+    if (cur.meta && cur.meta.chunk) cur.meta.chunk.touched = true;
+  }
+  render();
+}
+function doUndo(){
+  const row = selectedRow();
+  const file = row ? nodeFile(row.node) : null;
+  if (!file || !file.undo.length){ status('Nothing to undo'); return; }
+  const cmd = file.undo.pop();
+  cmd.undo();
+  file.redo.push(cmd);
+  file.modified = true;
+  if (file.zipEntryRef && file.zipEntryRef.jarFile) file.zipEntryRef.jarFile.modified = true;
+  render();
+  status('Undo: ' + cmd.label);
+}
+function doRedo(){
+  const row = selectedRow();
+  const file = row ? nodeFile(row.node) : null;
+  if (!file || !file.redo.length){ status('Nothing to redo'); return; }
+  const cmd = file.redo.pop();
+  cmd.redo();
+  file.undo.push(cmd);
+  file.modified = true;
+  if (file.zipEntryRef && file.zipEntryRef.jarFile) file.zipEntryRef.jarFile.modified = true;
+  render();
+  status('Redo: ' + cmd.label);
+}
+
+/* container mutation helpers (keep __parent in sync) */
+function insertChild(parent, index, tag){
+  if (parent instanceof Tag && parent.type === TAG_COMPOUND){
+    parent.value.splice(index, 0, tag);
+  } else if (parent instanceof Tag && parent.type === TAG_LIST){
+    parent.value.items.splice(index, 0, tag);
+  }
+  tag.__parent = parent;
+  tag.__file = parent.__file;
+}
+function removeChild(parent, tag){
+  let arr = null;
+  if (parent instanceof Tag && parent.type === TAG_COMPOUND) arr = parent.value;
+  else if (parent instanceof Tag && parent.type === TAG_LIST) arr = parent.value.items;
+  const i = arr.indexOf(tag);
+  if (i >= 0) arr.splice(i, 1);
+  return i;
+}
+function cmdInsert(file, parent, index, tag, listWasEmpty, label){
+  return {
+    label,
+    undo(){
+      if (listWasEmpty) parent.value.itemType = TAG_END;
+      removeChild(parent, tag);
+    },
+    redo(){
+      if (listWasEmpty && parent.value.itemType === TAG_END && tag.type !== TAG_END) parent.value.itemType = tag.type;
+      insertChild(parent, Math.min(index, parent.value.length || parent.value.items.length), tag);
+    }
+  };
+}
+function cmdRemove(file, parent, index, tag, label){
+  return {
+    label,
+    undo(){ insertChild(parent, index, tag); },
+    redo(){ removeChild(parent, tag); }
+  };
+}
+function cmdRename(file, tag, newName, label){
+  const oldName = tag.name;
+  return {
+    label,
+    undo(){ tag.name = oldName; },
+    redo(){ tag.name = newName; }
+  };
+}
+function cmdValue(file, host, oldVal, newVal, label){
+  return {
+    label,
+    undo(){ host.value = oldVal; },
+    redo(){ host.value = newVal; }
+  };
+}
+function cmdMove(file, parent, a, b, arrTag, oldArr, newArr, label){
+  if (arrTag){
+    return {
+      label,
+      undo(){ arrTag.value = oldArr; },
+      redo(){ arrTag.value = newArr; }
+    };
+  }
+  return {
+    label,
+    undo(){ swapPositions(parent, b, a); },
+    redo(){ swapPositions(parent, a, b); }
+  };
+}
+function swapPositions(parent, a, b){
+  const arr = parent.type === TAG_COMPOUND ? parent.value : parent.value.items;
+  if (a < 0 || b < 0 || a >= arr.length || b >= arr.length) return;
+  const tmp = arr[a]; arr[a] = arr[b]; arr[b] = tmp;
+}
+
+/* ================================================================
+ *  Tree interaction: selection, expand, keyboard, editing
+ * ================================================================ */
+function selectedRow(){
+  return visibleRows().find(r => r.key === state.selectedKey) || null;
+}
+function selectRow(row, opts){
+  const newKey = row ? row.key : null;
+  // Update the selection in place (no re-render): rebuilding the DOM between the
+  // two clicks of a double-click resets the browser's click count, so the
+  // dblclick event would never fire and value editing would never open.
+  if (state.selectedKey !== newKey){
+    const prevEl = state.selectedKey != null
+      ? treeEl.querySelector(`.row[data-key="${CSS.escape(state.selectedKey)}"]`) : null;
+    const newEl = row ? treeEl.querySelector(`.row[data-key="${CSS.escape(row.key)}"]`) : null;
+    if (row && !newEl){
+      // Row is not currently visible (e.g. after a collapse): full rebuild needed.
+      state.selectedKey = newKey;
+      render();
+    } else {
+      if (prevEl) prevEl.classList.remove('selected');
+      if (newEl) newEl.classList.add('selected');
+      state.selectedKey = newKey;
+      updateStatus(visibleRows());
+    }
+  }
+  if (row && (opts || {}).focus !== false){
+    const el = treeEl.querySelector(`.row[data-key="${CSS.escape(row.key)}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+}
+async function toggleExpand(row, force){
+  const n = row.node;
+  const key = row.key;
+  const isOpen = state.expanded.has(key);
+  const want = force != null ? force : !isOpen;
+  if (want === isOpen && force == null) return;
+  if (want){
+    // lazy parse for region chunks
+    if (n instanceof Tag && n.meta && n.meta.chunk){
+      const chunk = n.meta.chunk;
+      if (chunk.corrupt){
+        state.expanded.add(key); render(); return;
+      }
+      if (!chunk.parsed){
+        status(`Parsing chunk (${chunk.x}, ${chunk.z})\u2026`, true);
+        const err = await ensureChunkParsed(chunk);
+        if (err){
+          status(`Chunk (${chunk.x}, ${chunk.z}): ${err}`);
+          state.expanded.add(key);
+          render();
+          return;
+        }
+      }
+      if (n.value === null) {
+        n.value = chunk.root.value;
+        assignParents(n, n.__file, n.__parent);
+      }
+    }
+    state.expanded.add(key);
+  } else {
+    state.expanded.delete(key);
+  }
+  render();
+}
+async function expandAll(){
+  const f = currentFile();
+  if (!f) return;
+  if (f.kind === 'region'){
+    const chunks = f.region.chunks.filter(Boolean);
+    let done = 0, failed = 0;
+    for (const c of chunks){
+      const err = await ensureChunkParsed(c);
+      if (err) failed++; else done++;
+      if ((done + failed) % 64 === 0) status(`Parsing chunks\u2026 ${done + failed}/${chunks.length}`, true);
+    }
+    // wire wrapper values
+    for (const node of f.chunkNodes){
+      if (node && node.meta.chunk.parsed && node.value === null){
+        node.value = node.meta.chunk.root.value;
+        assignParents(node, node.__file, node.__parent);
+      }
+    }
+    status(`Parsed ${done} chunk${done === 1 ? '' : 's'}${failed ? `, ${failed} unreadable` : ''}`);
+    if (failed && !done) return;
+  }
+  const collect = (parent, children, depth, out) => {
+    if (depth > 100) return;
+    for (const child of children){
+      const key = nodeKey(child);
+      let kids = null;
+      if (child instanceof Tag){
+        if (child.type === TAG_COMPOUND) kids = child.value;
+        else if (child.type === TAG_LIST) kids = child.value.items;
+        else if (ARRAY_TYPES.has(child.type)){
+          out.add(key);
+          if (child.value.length <= CHILD_CAP){
+            const len = child.value.length;
+            for (let i = 0; i < len; i++) out.add('t' + child.id + '#' + i);
+          }
+        }
+      }
+      if (kids){
+        out.add(key);
+        const cc = kids.length > CHILD_CAP ? kids.slice(0, CHILD_CAP) : kids;
+        collect(child, cc, depth + 1, out);
+      }
+    }
+  };
+  const out = new Set(state.expanded);
+  for (const file of (f ? [f] : state.files)){
+    const fk = 'f' + file.id;
+    out.add(fk);
+    collect(file, topNodesForFile(file), 1, out);
+  }
+  state.expanded = out;
+  render();
+}
+function collapseAll(){
+  state.expanded = new Set();
+  render();
+}
+function currentFile(){
+  const row = selectedRow();
+  return row ? nodeFile(row.node) : (state.files.length ? state.files[state.files.length - 1] : null);
+}
+
+/* --------- row activation (double click / Enter) --------- */
+function activateRow(row){
+  const n = row.node;
+  if (row.kind === 'file'){
+    const fr = n.fileRef;
+    if (fr.kind === 'code'){ openStandaloneCodeEditor(fr); return; }
+    if (fr.kind === 'image'){ openStandaloneImageEditor(fr); return; }
+    toggleExpand(row);
+    return;
+  }
+  if (row.kind === 'tag'){
+    const tag = n;
+    if (tag.meta && tag.meta.chunk){ toggleExpand(row); return; }
+    if (SCALAR_TYPES.has(tag.type)){ startValueEdit(row); return; }
+    toggleExpand(row);
+  } else if (row.kind === 'elem'){
+    startValueEdit(row);
+  } else if (row.kind === 'zipentry'){
+    openZipEntry(n.zipRef);
+  }
+}
+
+/* --------- scalar parsing / validation --------- */
+function parseScalar(type, text){
+  const s = String(text).trim();
+  if (type === TAG_STRING) return { ok: true, value: String(text) };
+  if (s === '') return { ok: false, msg: 'Empty value' };
+  if (type === TAG_LONG){
+    if (!/^[+-]?\d+$/.test(s)) return { ok: false, msg: 'Long must be an integer' };
+    const v = BigInt(s);
+    if (v < -9223372036854775808n || v > 9223372036854775807n) return { ok: false, msg: 'Long out of range' };
+    return { ok: true, value: v };
+  }
+  if (type === TAG_FLOAT || type === TAG_DOUBLE){
+    const v = parseFloat(s);
+    if (!isFinite(v) && !Number.isNaN(v)) return { ok: false, msg: 'Not a number' };
+    if (Number.isNaN(v) && !/^NaN$/i.test(s.trim())) return { ok: false, msg: 'Not a number' };
+    return { ok: true, value: type === TAG_FLOAT ? Math.fround(v) : v };
+  }
+  if (!/^[+-]?\d+$/.test(s)) return { ok: false, msg: 'Must be an integer' };
+  const v = parseInt(s, 10);
+  if (type === TAG_BYTE && (v < -128 || v > 127)) return { ok: false, msg: 'Byte range is -128 to 127' };
+  if (type === TAG_SHORT && (v < -32768 || v > 32767)) return { ok: false, msg: 'Short range is -32768 to 32767' };
+  if (type === TAG_INT && (v < -2147483648 || v > 2147483647)) return { ok: false, msg: 'Int range is -2147483648 to 2147483647' };
+  return { ok: true, value: v };
+}
+
+/* --------- inline value editor --------- */
+function startValueEdit(row, preset){
+  let host, initial, file, scalarType;
+  if (row.kind === 'elem'){
+    host = row.node.elemRef;
+    scalarType = elemScalarType(host.arr);
+    initial = rawElementText(host.arr, host.i);
+    file = host.arr.__file;
+  } else {
+    const tag = row.node;
+    if (!SCALAR_TYPES.has(tag.type)) return;
+    host = tag;
+    scalarType = tag.type;
+    initial = tag.type === TAG_STRING ? tag.value : rawScalarText(tag);
+    file = tag.__file;
+  }
+  const el = treeEl.querySelector(`.row[data-key="${CSS.escape(row.key)}"] .val`);
+  if (!el) return;
+  const input = document.createElement('input');
+  input.className = 'inline-edit';
+  input.value = preset != null ? preset : initial;
+  const width = Math.max(120, Math.min(480, String(input.value).length * 8 + 40));
+  input.style.width = width + 'px';
+  el.replaceWith(input);
+  input.focus();
+  if (scalarType !== TAG_STRING) input.select();
+  let done = false;
+  const finish = (commit) => {
+    if (done) return;
+    done = true;
+    if (!commit){ render(); return; }
+    const res = parseScalar(scalarType, input.value);
+    if (!res.ok){
+      input.classList.add('bad');
+      input.title = res.msg;
+      status(res.msg);
+      input.focus();
+      done = false;
+      return false;
+    }
+    commitValueEdit(row, host, res.value, file);
+    return true;
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter'){ e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape'){ e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+function rawScalarText(tag){
+  switch (tag.type){
+    case TAG_BYTE: case TAG_SHORT: case TAG_INT: return String(tag.value);
+    case TAG_LONG: return String(tag.value);
+    case TAG_FLOAT:  return fmtFloat(tag.value, true);
+    case TAG_DOUBLE: return fmtFloat(tag.value, false);
+    default: return String(tag.value);
+  }
+}
+function rawElementText(arr, i){
+  const v = arr.value[i];
+  if (arr.type === TAG_BYTE_ARRAY) return String(v > 127 ? v - 256 : v);
+  if (arr.type === TAG_LONG_ARRAY) return String(v);
+  return String(v);
+}
+function commitValueEdit(row, host, value, file){
+  if (row.kind === 'elem'){
+    const { arr, i } = row.node.elemRef;
+    const oldArr = arr.value;
+    const newArr = new oldArr.constructor(oldArr);
+    newArr[i] = value;
+    if (sameArrayContents(oldArr, newArr)){ render(); return; }
+    const cmd = cmdValue(file, arr, oldArr, newArr, 'Edit element');
+    cmd.redo();
+    pushCmd(file, cmd, arr);
+  } else {
+    if (host.value === value){ render(); return; }
+    const cmd = cmdValue(file, host, host.value, value, 'Edit value');
+    cmd.redo();
+    pushCmd(file, cmd, host);
+  }
+}
+function sameArrayContents(a, b){
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/* --------- inline rename editor --------- */
+function canRename(node){
+  if (!(node instanceof Tag)) return false;
+  if (node.meta && node.meta.chunk) return false;
+  if (node.__parent instanceof Tag && node.__parent.type === TAG_LIST) return false; // list items have no names
+  return true; // file roots and compound children may be renamed
+}
+function startRenameEdit(row){
+  if (row.kind === 'zipentry') return startZipRenameEdit(row);
+  if (row.kind === 'file') return startFileRenameEdit(row);
+  const tag = row.node;
+  if (!canRename(tag)) { status('This item cannot be renamed'); return; }
+  const nameEl = treeEl.querySelector(`.row[data-key="${CSS.escape(row.key)}"] .name`);
+  if (!nameEl) return;
+  const file = tag.__file;
+  const input = document.createElement('input');
+  input.className = 'inline-edit';
+  input.value = tag.name;
+  input.style.width = Math.max(120, tag.name.length * 9 + 40) + 'px';
+  nameEl.replaceWith(input);
+  input.focus(); input.select();
+  let done = false;
+  const finish = (commit) => {
+    if (done) return;
+    done = true;
+    if (!commit){ render(); return; }
+    const newName = input.value;
+    if (newName === tag.name){ render(); return; }
+    const cmd = cmdRename(file, tag, newName, 'Rename');
+    cmd.redo();
+    pushCmd(file, cmd, tag);
+  };
+  input.addEventListener('blur', () => finish(true));
+}
+/* rename an archive entry inline (path may be edited to move it between folders) */
+function startZipRenameEdit(row){
+  const ref = row.node.zipRef;
+  const entry = ref.entry, file = ref.file;
+  const nameEl = treeEl.querySelector(`.row[data-key="${CSS.escape(row.key)}"] .name`);
+  if (!nameEl) return;
+  const input = document.createElement('input');
+  input.className = 'inline-edit';
+  input.value = entry.name;
+  input.style.width = Math.max(160, Math.min(480, entry.name.length * 8 + 40)) + 'px';
+  nameEl.replaceWith(input);
+  input.focus();
+  const slash = entry.name.lastIndexOf('/');
+  input.setSelectionRange(slash + 1, entry.name.length); // select the base name, keep the folder prefix
+  let done = false;
+  const finish = (commit) => {
+    if (done) return;
+    done = true;
+    if (!commit){ render(); return; }
+    const newName = input.value;
+    const fail = (msg) => {
+      input.classList.add('bad'); input.title = msg; status(msg);
+      input.focus(); done = false; return false;
+    };
+    if (newName === entry.name){ render(); return; }
+    if (!newName.trim()) return fail('Name must not be empty');
+    if (newName.endsWith('/') || newName.includes('//') || newName.includes('\\')) return fail('Invalid entry name');
+    if (zipFindEntry(file.zip, newName)) return fail('An entry with this name already exists');
+    const cmd = cmdZipRename(file, entry, newName, 'Rename ' + entry.name);
+    cmd.redo();
+    pushCmd(file, cmd);
+    status(`Renamed entry to ${newName}`);
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter'){ e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape'){ e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+/* rename a workspace file (the name used when saving) */
+function startFileRenameEdit(row){
+  const f = row.node.fileRef;
+  const nameEl = treeEl.querySelector(`.row[data-key="${CSS.escape(row.key)}"] .name`);
+  if (!nameEl) return;
+  const input = document.createElement('input');
+  input.className = 'inline-edit';
+  input.value = f.name;
+  input.style.width = Math.max(160, Math.min(480, f.name.length * 8 + 40)) + 'px';
+  nameEl.replaceWith(input);
+  input.focus(); input.select();
+  let done = false;
+  const finish = (commit) => {
+    if (done) return;
+    done = true;
+    if (!commit){ render(); return; }
+    const newName = input.value.trim();
+    const fail = (msg) => {
+      input.classList.add('bad'); input.title = msg; status(msg);
+      input.focus(); done = false; return false;
+    };
+    if (newName === f.name){ render(); return; }
+    if (!newName) return fail('Name must not be empty');
+    if (state.files.some(x => x !== f && x.name === newName)) return fail('A file with this name is already open');
+    const old = f.name;
+    const cmd = {
+      label: 'Rename ' + old,
+      undo(){ f.name = old; },
+      redo(){ f.name = newName; }
+    };
+    cmd.redo();
+    pushCmd(f, cmd);
+    status(`Renamed to ${newName}`);
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter'){ e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape'){ e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+
+/* --------- structural operations --------- */
+function findContainerOf(row){
+  // returns {parent, index, kind} for the selected node within its parent
+  const n = row.node;
+  if (row.kind === 'elem'){
+    const { arr, i } = n.elemRef;
+    return { parent: arr, index: i, kind: 'array' };
+  }
+  if (row.kind !== 'tag') return null;
+  const tag = n;
+  if (tag.meta && tag.meta.chunk) return null;
+  const parent = tag.__parent;
+  if (parent instanceof Tag){
+    if (parent.type === TAG_COMPOUND) return { parent, index: parent.value.indexOf(tag), kind: 'compound' };
+    if (parent.type === TAG_LIST) return { parent, index: parent.value.items.indexOf(tag), kind: 'list' };
+  }
+  return null; // file root
+}
+function deleteSelected(){
+  const row = selectedRow();
+  if (!row) return;
+  if (row.kind === 'file'){ closeFile(row.node.fileRef); return; }
+  if (row.kind === 'more' || row.kind === 'err') return;
+  if (row.kind === 'zipentry' || row.kind === 'zipmore'){ status('Archive entries cannot be deleted'); return; }
+  const tag = row.node;
+  if (tag.meta && tag.meta.chunk){ status('Chunk entries cannot be deleted'); return; }
+  const loc = findContainerOf(row);
+  if (!loc){ status('The file root cannot be deleted (use File > Close)'); return; }
+  const file = tag.__file;
+  if (loc.kind === 'array'){
+    const oldArr = loc.parent.value;
+    const newArr = new oldArr.constructor(oldArr.length - 1);
+    newArr.set(oldArr.subarray(0, loc.index));
+    newArr.set(oldArr.subarray(loc.index + 1), loc.index);
+    pushCmd(file, cmdValue(file, loc.parent, oldArr, newArr, 'Delete element'), loc.parent);
+  } else {
+    const cmd = cmdRemove(file, loc.parent, loc.index, tag, 'Delete');
+    cmd.redo();
+    pushCmd(file, cmd, tag);
+  }
+}
+function duplicateSelected(){
+  const row = selectedRow();
+  if (!row) return;
+  if (row.kind === 'file' || row.kind === 'more' || row.kind === 'err' || row.kind === 'zipentry' || row.kind === 'zipmore') return;
+  const tag = row.node;
+  if (tag.meta && tag.meta.chunk){ status('Chunk entries cannot be duplicated'); return; }
+  const loc = findContainerOf(row);
+  if (!loc){ status('The file root cannot be duplicated'); return; }
+  const file = tag.__file;
+  if (loc.kind === 'array'){
+    const oldArr = loc.parent.value;
+    const newArr = new oldArr.constructor(oldArr.length + 1);
+    newArr.set(oldArr.subarray(0, loc.index + 1));
+    newArr.set(oldArr.subarray(loc.index + 1), loc.index + 2);
+    newArr[loc.index + 1] = oldArr[loc.index];
+    pushCmd(file, cmdValue(file, loc.parent, oldArr, newArr, 'Duplicate element'), loc.parent);
+  } else {
+    const copy = cloneTag(tag);
+    const cmd = cmdInsert(file, loc.parent, loc.index + 1, copy, false, 'Duplicate');
+    cmd.redo();
+    state.selectedKey = 't' + copy.id;
+    pushCmd(file, cmd, copy);
+  }
+}
+function moveSelected(dir){
+  const row = selectedRow();
+  if (!row) return;
+  if (row.kind === 'file' || row.kind === 'more' || row.kind === 'err' || row.kind === 'zipentry' || row.kind === 'zipmore') return;
+  const tag = row.node;
+  if (tag.meta && tag.meta.chunk){ status('Chunk entries cannot be reordered'); return; }
+  const loc = findContainerOf(row);
+  if (!loc){ status('The file root cannot be moved'); return; }
+  const target = loc.index + dir;
+  const len = loc.kind === 'array' ? loc.parent.value.length
+    : loc.kind === 'compound' ? loc.parent.value.length : loc.parent.value.items.length;
+  if (target < 0 || target >= len){ status(dir < 0 ? 'Already first' : 'Already last'); return; }
+  const file = tag.__file;
+  if (loc.kind === 'array'){
+    const oldArr = loc.parent.value;
+    const newArr = new oldArr.constructor(oldArr);
+    const tmp = newArr[loc.index]; newArr[loc.index] = newArr[target]; newArr[target] = tmp;
+    pushCmd(file, cmdMove(file, null, loc.index, target, loc.parent, oldArr, newArr, 'Move'), loc.parent);
+  } else {
+    const cmd = cmdMove(file, loc.parent, loc.index, target, null, null, null, 'Move');
+    cmd.redo();
+    pushCmd(file, cmd, tag);
+  }
+}
+/* ================================================================
+ *  Menus
+ * ================================================================ */
+const menubarEl = document.getElementById('menubar');
+const dropdownEl = document.getElementById('dropdown');
+const toolbarEl = document.getElementById('toolbar');
+
+const MENUS = [
+  { label: 'File', items: [
+    { label: 'Open\u2026', key: 'Ctrl+O', act: () => fileInput.click() },
+    { sep: true },
+    { label: 'Add File to Archive\u2026', act: () => pickAddFile(), enabled: () => !!zipTargetFile() },
+    { label: 'Add Code File\u2026', act: () => openAddCodeDialog(), enabled: () => !!zipTargetFile() },
+    { sep: true },
+    { label: 'Save', key: 'Ctrl+S', act: () => saveCurrent(), enabled: () => !!currentFile() },
+    { label: 'Save As\u2026', key: 'Ctrl+Shift+S', act: () => openSaveAsDialog(), enabled: () => !!currentFile() },
+    { label: 'Save All', act: () => saveAll(), enabled: () => anyModified() },
+    { sep: true },
+    { label: 'Close File', act: () => { const f = currentFile(); if (f) closeFile(f); }, enabled: () => !!currentFile() },
+    { label: 'Close All', act: () => closeAllFiles(), enabled: () => state.files.length > 0 }
+  ]},
+  { label: 'Edit', items: [
+    { label: 'Undo', key: 'Ctrl+Z', act: () => doUndo(), enabled: () => { const f = currentFile(); return f && f.undo.length; } },
+    { label: 'Redo', key: 'Ctrl+Y', act: () => doRedo(), enabled: () => { const f = currentFile(); return f && f.redo.length; } },
+    { sep: true },
+    { label: 'Edit Value', key: 'Enter', act: () => { const r = selectedRow(); if (r) activateRow(r); }, enabled: () => canEditSelectedValue() },
+    { label: 'Rename', key: 'F2', act: () => { const r = selectedRow(); if (r) startRenameEdit(r); }, enabled: () => canRenameSelected() },
+    { sep: true },
+    { label: 'Add Tag\u2026', act: () => openAddDialog(), enabled: () => canAddSelected() },
+    { label: 'Duplicate', key: 'Ctrl+D', act: () => duplicateSelected(), enabled: () => canStructSelected() },
+    { label: 'Delete', key: 'Del', act: () => deleteSelected(), enabled: () => canDeleteSelected() },
+    { sep: true },
+    { label: 'Move Up', key: 'Ctrl+Up', act: () => moveSelected(-1), enabled: () => canStructSelected() },
+    { label: 'Move Down', key: 'Ctrl+Down', act: () => moveSelected(1), enabled: () => canStructSelected() },
+    { sep: true },
+    { label: 'Copy SNBT', act: () => copySnbtSelected(), enabled: () => !!selectedRow() }
+  ]},
+  { label: 'View', items: [
+    { label: 'Expand All', key: '*', act: () => expandAll(), enabled: () => !!currentFile() },
+    { label: 'Collapse All', act: () => collapseAll(), enabled: () => state.expanded.size > 0 }
+  ]},
+  { label: 'Help', items: [
+    { label: 'Keyboard Shortcuts', act: () => openShortcutsDialog() },
+    { label: 'About MDT Studio', act: () => openAboutDialog() }
+  ]}
+];
+
+function canEditSelectedValue(){
+  const r = selectedRow();
+  return !!r && (r.kind === 'elem' || (r.kind === 'tag' && SCALAR_TYPES.has(r.node.type)));
+}
+function canRenameSelected(){
+  const r = selectedRow();
+  if (!r) return false;
+  if (r.kind === 'tag') return canRename(r.node);
+  if (r.kind === 'zipentry' || r.kind === 'file') return true;
+  return false;
+}
+function canAddSelected(){
+  const r = selectedRow();
+  if (!r) return false;
+  if (r.kind === 'more' || r.kind === 'err') return false;
+  if (r.kind === 'file'){
+    const f = r.node.fileRef;
+    return f.kind !== 'region' ? f.root.type === TAG_COMPOUND : false;
+  }
+  if (r.kind === 'elem') return true;
+  const tag = r.node;
+  if (tag.meta && tag.meta.chunk) return true;
+  if (tag.type === TAG_COMPOUND || tag.type === TAG_LIST || ARRAY_TYPES.has(tag.type)) return true;
+  return !!(tag.__parent instanceof Tag);
+}
+function canStructSelected(){
+  const r = selectedRow();
+  return !!r && (r.kind === 'elem' || (r.kind === 'tag' && !(r.node.meta && r.node.meta.chunk) && r.node.__parent));
+}
+function canDeleteSelected(){
+  const r = selectedRow();
+  if (!r || r.kind === 'more' || r.kind === 'err') return false;
+  if (r.kind === 'file') return true;
+  if (r.node.meta && r.node.meta.chunk) return false;
+  return !!findContainerOf(r);
+}
+let openMenuIdx = -1;
+function buildMenubar(){
+  menubarEl.innerHTML = '';
+  MENUS.forEach((m, i) => {
+    const el = document.createElement('div');
+    el.className = 'menu-item';
+    el.textContent = m.label;
+    el.addEventListener('click', (e) => { e.stopPropagation(); toggleDropdown(i, el); });
+    el.addEventListener('mouseenter', () => { if (openMenuIdx >= 0 && openMenuIdx !== i) toggleDropdown(i, el); });
+    menubarEl.appendChild(el);
+  });
+}
+function toggleDropdown(i, anchor){
+  if (openMenuIdx === i){ closeDropdown(); return; }
+  openMenuIdx = i;
+  dropdownEl.innerHTML = '';
+  const m = MENUS[i];
+  for (const item of m.items){
+    if (item.sep){ dropdownEl.insertAdjacentHTML('beforeend', '<div class="dd-sep"></div>'); continue; }
+    const enabled = !item.enabled || item.enabled();
+    const el = document.createElement('div');
+    el.className = 'dd-item' + (enabled ? '' : ' disabled');
+    el.innerHTML = `<span class="lbl">${item.label}</span>` + (item.key ? `<span class="key">${item.key}</span>` : '');
+    if (enabled){
+      el.addEventListener('click', () => { closeDropdown(); item.act(); });
+    }
+    dropdownEl.appendChild(el);
+  }
+  const r = anchor.getBoundingClientRect();
+  dropdownEl.style.left = r.left + 'px';
+  dropdownEl.style.top = r.bottom + 'px';
+  dropdownEl.style.display = 'block';
+  anchor.classList.add('open');
+}
+function closeDropdown(){
+  openMenuIdx = -1;
+  dropdownEl.style.display = 'none';
+  menubarEl.querySelectorAll('.menu-item.open').forEach(e => e.classList.remove('open'));
+}
+document.addEventListener('click', (e) => {
+  if (!dropdownEl.contains(e.target)) closeDropdown();
+  if (!ctxEl.contains(e.target)) hideCtxMenu();
+});
+
+let tbAddFileBtn = null, tbAddCodeBtn = null, tbRenameBtn = null;
+function updateToolbarState(){
+  const z = zipTargetFile();
+  if (tbAddFileBtn) tbAddFileBtn.disabled = !z;
+  if (tbAddCodeBtn) tbAddCodeBtn.disabled = !z;
+  if (tbRenameBtn) tbRenameBtn.disabled = !canRenameSelected();
+}
+function buildToolbar(){
+  toolbarEl.innerHTML = '';
+  const mk = (label, title, fn, id) => {
+    const b = document.createElement('button');
+    b.className = 'tb-btn'; b.textContent = label; b.title = title;
+    if (id) b.id = id;
+    b.addEventListener('click', fn);
+    toolbarEl.appendChild(b);
+    return b;
+  };
+  const sep = () => toolbarEl.insertAdjacentHTML('beforeend', '<span class="tb-sep"></span>');
+  mk('Open', 'Open file(s) (Ctrl+O)', () => fileInput.click());
+  sep();
+  mk('Save', 'Save (Ctrl+S)', () => saveCurrent());
+  mk('Save As', 'Save As (Ctrl+Shift+S)', () => openSaveAsDialog());
+  sep();
+  tbAddFileBtn = mk('Add File', 'Add files from disk into the selected archive', () => pickAddFile(), 'tb-addfile');
+  tbAddCodeBtn = mk('Add Code', 'Create a new code file inside the selected archive', () => openAddCodeDialog(), 'tb-addcode');
+  sep();
+  mk('Undo', 'Undo (Ctrl+Z)', () => doUndo());
+  mk('Redo', 'Redo (Ctrl+Y)', () => doRedo());
+  sep();
+  tbRenameBtn = mk('Rename', 'Rename the selected file or entry (F2)', () => { const r = selectedRow(); if (r) startRenameEdit(r); }, 'tb-rename');
+  mk('Expand All', 'Expand the current file (*)', () => expandAll());
+  mk('Collapse All', 'Collapse everything', () => collapseAll());
+}
+
+/* ================================================================
+ *  Context menu
+ * ================================================================ */
+const ctxEl = document.getElementById('ctxmenu');
+function showCtxMenu(x, y, row){
+  ctxEl.innerHTML = '';
+  const add = (label, fn, opts) => {
+    const el = document.createElement('div');
+    el.className = 'dd-item' + ((opts || {}).disabled ? ' disabled' : '');
+    el.innerHTML = `<span class="lbl">${label}</span>`;
+    if (!(opts || {}).disabled) el.addEventListener('click', () => { hideCtxMenu(); fn(); });
+    ctxEl.appendChild(el);
+  };
+  const sep = () => ctxEl.insertAdjacentHTML('beforeend', '<div class="dd-sep"></div>');
+  if (row.kind === 'file'){
+    const fr = row.node.fileRef;
+    if (fr.kind === 'code') add('Edit Code', () => activateRow(row));
+    if (fr.kind === 'image') add('Edit Image', () => activateRow(row));
+    add('Rename', () => startRenameEdit(row));
+    if (fr.kind !== 'code' && fr.kind !== 'image') add('Expand / Collapse', () => toggleExpand(row));
+    add(fr.modified ? 'Save (unsaved changes)' : 'Save', () => saveFile(fr));
+    add('Save As\u2026', () => openSaveAsDialog(fr));
+    if (fr.kind === 'zip'){
+      sep();
+      add('Add File\u2026', () => pickAddFile());
+      add('Add Code\u2026', () => openAddCodeDialog());
+    }
+    sep();
+    add('Close File', () => closeFile(fr));
+  } else if (row.kind === 'zipentry'){
+    const entry = row.node.zipRef.entry;
+    const kind = zipEntryKind(entry.name);
+    if (kind === 'nbt' || kind === 'snbt') add('Open', () => activateRow(row));
+    else if (kind === 'text') add('Edit Code', () => activateRow(row));
+    else if (kind === 'image') add('Edit Image', () => activateRow(row));
+    else add('Extract', () => activateRow(row));
+    add('Rename', () => startRenameEdit(row));
+    sep();
+    add('Add File\u2026', () => pickAddFile());
+    add('Add Code\u2026', () => openAddCodeDialog());
+    sep();
+    add('Copy Path', async () => {
+      try { await navigator.clipboard.writeText(entry.name); status('Entry path copied'); }
+      catch { status('Could not copy path'); }
+    });
+  } else if (row.kind === 'tag'){
+    const tag = row.node;
+    const isWrapper = tag.meta && tag.meta.chunk;
+    if (!isWrapper && SCALAR_TYPES.has(tag.type)) add('Edit Value', () => startValueEdit(row));
+    if (canRename(tag)) add('Rename', () => startRenameEdit(row));
+    if (isWrapper || CONTAINER_TYPES.has(tag.type) || ARRAY_TYPES.has(tag.type) || tag.__parent instanceof Tag){
+      sep();
+      add('Add Tag\u2026', () => openAddDialog(), {});
+    }
+    if (findContainerOf(row)){
+      sep();
+      add('Duplicate', () => duplicateSelected());
+      add('Move Up', () => moveSelected(-1));
+      add('Move Down', () => moveSelected(1));
+    }
+    sep();
+    add('Copy SNBT', () => copySnbtSelected());
+    if (findContainerOf(row)) add('Delete', () => deleteSelected());
+    if (isWrapper) sep(), add('Save Region', () => saveFile(tag.__file));
+  } else if (row.kind === 'elem'){
+    add('Edit Value', () => startValueEdit(row));
+    sep();
+    add('Add Element', () => openAddDialog());
+    add('Duplicate', () => duplicateSelected());
+    add('Move Up', () => moveSelected(-1));
+    add('Move Down', () => moveSelected(1));
+    sep();
+    add('Copy SNBT', () => copySnbtSelected());
+    add('Delete', () => deleteSelected());
+  } else {
+    return;
+  }
+  ctxEl.style.display = 'block';
+  const rect = ctxEl.getBoundingClientRect();
+  ctxEl.style.left = Math.min(x, window.innerWidth - rect.width - 6) + 'px';
+  ctxEl.style.top = Math.min(y, window.innerHeight - rect.height - 6) + 'px';
+}
+function hideCtxMenu(){ ctxEl.style.display = 'none'; }
+
+/* ================================================================
+ *  Tree events
+ * ================================================================ */
+treeEl.addEventListener('click', (e) => {
+  const rowEl = e.target.closest('.row');
+  if (!rowEl) return;
+  const row = visibleRows().find(r => r.key === rowEl.dataset.key);
+  if (!row) return;
+  if (e.target.classList.contains('twisty') && row.hasChildren){
+    toggleExpand(row);
+  } else {
+    selectRow(row);
+  }
+});
+treeEl.addEventListener('dblclick', (e) => {
+  const rowEl = e.target.closest('.row');
+  if (!rowEl) return;
+  const row = visibleRows().find(r => r.key === rowEl.dataset.key);
+  if (!row) return;
+  selectRow(row, { focus: false });
+  activateRow(row);
+});
+treeEl.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const rowEl = e.target.closest('.row');
+  if (!rowEl) { hideCtxMenu(); return; }
+  const row = visibleRows().find(r => r.key === rowEl.dataset.key);
+  if (!row) return;
+  if (state.selectedKey !== row.key) selectRow(row, { focus: false });
+  showCtxMenu(e.clientX, e.clientY, row);
+});
+
+document.addEventListener('keydown', (e) => {
+  const inEditor = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+  if (e.key === 'Escape'){
+    if (overlayOpen()){ closeDialog(); return; }
+    if (inEditor) return;
+    hideCtxMenu(); closeDropdown();
+    return;
+  }
+  if (inEditor || overlayOpen()) return;
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && e.key.toLowerCase() === 'o'){ e.preventDefault(); fileInput.click(); return; }
+  if (ctrl && e.key.toLowerCase() === 's' && e.shiftKey){ e.preventDefault(); openSaveAsDialog(); return; }
+  if (ctrl && e.key.toLowerCase() === 's'){ e.preventDefault(); saveCurrent(); return; }
+  if (ctrl && e.key.toLowerCase() === 'z'){ e.preventDefault(); doUndo(); return; }
+  if (ctrl && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))){ e.preventDefault(); doRedo(); return; }
+  if (ctrl && e.key.toLowerCase() === 'd'){ e.preventDefault(); duplicateSelected(); return; }
+  if (ctrl && e.key === 'ArrowUp'){ e.preventDefault(); moveSelected(-1); return; }
+  if (ctrl && e.key === 'ArrowDown'){ e.preventDefault(); moveSelected(1); return; }
+  if (e.key === 'F2'){ e.preventDefault(); const r = selectedRow(); if (r) startRenameEdit(r); return; }
+  if (e.key === 'Delete'){ e.preventDefault(); deleteSelected(); return; }
+  if (e.key === 'Enter'){ e.preventDefault(); const r = selectedRow(); if (r) activateRow(r); return; }
+  if (e.key === '*'){ e.preventDefault(); expandAll(); return; }
+
+  // tree navigation
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+    e.preventDefault();
+    const rows = visibleRows();
+    if (!rows.length) return;
+    let idx = rows.findIndex(r => r.key === state.selectedKey);
+    if (e.key === 'ArrowUp' && idx > 0){ selectRow(rows[idx - 1]); return; }
+    if (e.key === 'ArrowDown'){
+      const r = rows[Math.min(idx + 1, rows.length - 1)];
+      selectRow(idx < 0 ? rows[0] : r);
+      return;
+    }
+    if (e.key === 'Home'){ selectRow(rows[0]); return; }
+    if (e.key === 'End'){ selectRow(rows[rows.length - 1]); return; }
+    if (idx < 0){ selectRow(rows[0]); return; }
+    const row = rows[idx];
+    if (e.key === 'ArrowLeft'){
+      if (row.hasChildren && state.expanded.has(row.key)) toggleExpand(row, false);
+      else {
+        // go to parent: pick nearest row above with smaller depth
+        for (let i = idx - 1; i >= 0; i--){
+          if (rows[i].depth < row.depth){ selectRow(rows[i]); break; }
+        }
+      }
+      return;
+    }
+    if (e.key === 'ArrowRight'){
+      if (row.hasChildren && !state.expanded.has(row.key)) toggleExpand(row, true);
+      else if (row.hasChildren){
+        const r = rows[idx + 1];
+        if (r && r.depth > row.depth) selectRow(r);
+      }
+      return;
+    }
+  }
+});
+
+/* ================================================================
+ *  Dialogs
+ * ================================================================ */
+const overlayEl = document.getElementById('overlay');
+const dialogEl = document.getElementById('dialog');
+function overlayOpen(){ return overlayEl.classList.contains('show'); }
+function openDialog(title, bodyHtml){
+  dialogEl.innerHTML = `
+    <div class="dialog-title">${escapeHtml(title)}<span class="x" data-close>\u00d7</span></div>
+    <div class="dialog-body">${bodyHtml}</div>
+    <div class="dialog-foot" id="dialog-foot"></div>`;
+  overlayEl.classList.add('show');
+  dialogEl.querySelector('[data-close]').addEventListener('click', closeDialog);
+  return dialogEl;
+}
+function closeDialog(){ overlayEl.classList.remove('show'); dialogEl.innerHTML = ''; dialogEl.classList.remove('wide'); }
+function addDialogButton(foot, label, cls, fn){
+  const b = document.createElement('button');
+  b.className = 'btn ' + (cls || '');
+  b.textContent = label;
+  b.addEventListener('click', fn);
+  foot.appendChild(b);
+  return b;
+}
+function infoDialog(title, html){
+  const d = openDialog(title, html);
+  addDialogButton(d.querySelector('#dialog-foot'), 'OK', 'primary', closeDialog);
+}
+
+function openAboutDialog(){
+  infoDialog('About MDT Studio', `
+    <p style="margin-top:0"><b>MDT Studio</b> &mdash; a browser-based editor for Minecraft NBT data.</p>
+    <p>A web rebuild of the NbtStudio desktop application: opens and edits binary NBT
+    (gzip / zlib / raw), SNBT text and Anvil region files, and browses .jar / .zip
+    archives \u2014 open NBT entries as trees, double-click code files for the colored
+    code editor (json, mcfunction, toml, properties\u2026), double-click images to edit
+    them (rotate, flip, zoom, grayscale, invert, brightness). Add files or new code
+    files into archives, rename entries and files (F2), and save the rebuilt archive.
+    Files never leave your machine.</p>
+    <p style="color:#6e6e6e">Single-file HTML app. Format support follows the fNbt / Minecraft
+    NBT specifications, with Java modified-UTF-8 string handling.</p>`);
+}
+function openShortcutsDialog(){
+  infoDialog('Keyboard Shortcuts', `
+    <table class="shcuts">
+      <tr><td><kbd>Ctrl+O</kbd></td><td>Open file(s)</td></tr>
+      <tr><td><kbd>Ctrl+S</kbd> / <kbd>Ctrl+Shift+S</kbd></td><td>Save / Save As</td></tr>
+      <tr><td><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></td><td>Undo / Redo</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Edit value (or expand a container)</td></tr>
+      <tr><td><kbd>F2</kbd></td><td>Rename</td></tr>
+      <tr><td><kbd>Ctrl+D</kbd></td><td>Duplicate</td></tr>
+      <tr><td><kbd>Del</kbd></td><td>Delete</td></tr>
+      <tr><td><kbd>Ctrl+Up/Down</kbd></td><td>Move up / down</td></tr>
+      <tr><td><kbd>Arrow keys</kbd></td><td>Navigate; Left collapses, Right expands</td></tr>
+      <tr><td><kbd>*</kbd></td><td>Expand all</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Cancel editing / close dialog</td></tr>
+    </table>`);
+}
+
+/* --------- Add Tag dialog --------- */
+function openAddDialog(){
+  const row = selectedRow();
+  if (!row || !canAddSelected()){ status('Select a compound, list or array to add to'); return; }
+  // resolve container
+  let mode, parentTag = null, listTag = null, arrTag = null;
+  if (row.kind === 'file'){
+    parentTag = row.node.fileRef.root;
+    mode = 'compound';
+  } else if (row.kind === 'elem'){
+    arrTag = row.node.elemRef.arr;
+    mode = 'array';
+  } else {
+    const tag = row.node;
+    if (tag.type === TAG_COMPOUND || (tag.meta && tag.meta.chunk)){ mode = 'compound'; parentTag = tag; }
+    else if (tag.type === TAG_LIST){ mode = 'list'; listTag = tag; }
+    else if (ARRAY_TYPES.has(tag.type)){ mode = 'array'; arrTag = tag; }
+    else {
+      const p = tag.__parent;
+      if (p instanceof Tag && p.type === TAG_COMPOUND){ mode = 'compound'; parentTag = p; }
+      else if (p instanceof Tag && p.type === TAG_LIST){ mode = 'list'; listTag = p; }
+      else if (p instanceof Tag && ARRAY_TYPES.has(p.type)){ mode = 'array'; arrTag = p; }
+      else { status('Cannot add here'); return; }
+    }
+  }
+  const fixedType = mode === 'list' && listTag.value.itemType !== TAG_END ? listTag.value.itemType
+    : mode === 'array' ? (arrTag.type === TAG_BYTE_ARRAY ? TAG_BYTE : arrTag.type === TAG_LONG_ARRAY ? TAG_LONG : TAG_INT)
+    : null;
+  const askType = mode === 'list' && listTag.value.itemType === TAG_END;
+  const nameVisible = mode === 'compound';
+  const valueVisible = mode === 'array' || askType
+    ? true
+    : (mode === 'list' && fixedType != null && (SCALAR_TYPES.has(fixedType)))
+      || (mode === 'compound');
+  let chosenType = fixedType != null ? fixedType : TAG_STRING;
+
+  const typeGrid = ['Byte','Short','Int','Long','Float','Double','String','Byte Array','List','Compound','Int Array','Long Array']
+    .map((n, k) => k + 1)
+    .map(t => `<div class="typecell${t === chosenType ? ' sel' : ''}" data-type="${t}">
+      ${iconHtml(t)}<span>${TAG_NAMES[t]}</span></div>`).join('');
+
+  const d = openDialog(
+    mode === 'compound' ? 'Add Tag' : mode === 'list' ? 'Add List Element' : 'Add Array Element',
+    `
+    ${mode === 'compound' || askType ? `<label>Tag type</label><div class="typegrid" id="typegrid">${typeGrid}</div>` : ''}
+    ${nameVisible ? `<label>Name</label><input type="text" id="add-name" placeholder="Tag name">` : ''}
+    ${valueVisible ? `<label>Initial value${fixedType != null || (mode === 'list' && !askType) ? ` (${TAG_NAMES[fixedType != null ? fixedType : listTag.value.itemType]})` : ''}</label>
+      <input type="text" id="add-value" placeholder="Leave empty for defaults">` : ''}
+    <div class="err-text" id="add-err"></div>`
+  );
+  const foot = d.querySelector('#dialog-foot');
+  addDialogButton(foot, 'Cancel', '', closeDialog);
+  addDialogButton(foot, 'OK', 'primary', () => commitAdd());
+  const errEl = d.querySelector('#add-err');
+  const grid = d.querySelector('#typegrid');
+  if (grid){
+    grid.addEventListener('click', (e) => {
+      const cell = e.target.closest('.typecell');
+      if (!cell) return;
+      grid.querySelectorAll('.typecell').forEach(c => c.classList.remove('sel'));
+      cell.classList.add('sel');
+      chosenType = +cell.dataset.type;
+    });
+  }
+  const nameInput = d.querySelector('#add-name');
+  if (nameInput) nameInput.focus();
+  const valueInput = d.querySelector('#add-value');
+  if (valueInput){
+    valueInput.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); commitAdd(); } });
+    if (!nameInput) valueInput.focus();
+  }
+
+  function commitAdd(){
+    errEl.textContent = '';
+    let name = '';
+    if (nameVisible){
+      name = nameInput.value;
+      if (name === ''){ errEl.textContent = 'Name must not be empty'; nameInput.focus(); return; }
+    }
+    let valueText = valueInput ? valueInput.value : '';
+    // build tag
+    let newTag;
+    if (mode === 'array'){
+      const res = parseScalar(arrTag.type === TAG_BYTE_ARRAY ? TAG_BYTE : arrTag.type === TAG_LONG_ARRAY ? TAG_LONG : TAG_INT, valueText);
+      if (!res.ok){ errEl.textContent = res.msg; return; }
+      const oldArr = arrTag.value;
+      const newArr = new oldArr.constructor(oldArr.length + 1);
+      newArr.set(oldArr);
+      newArr[oldArr.length] = res.value;
+      state.selectedKey = 't' + arrTag.id + '#' + oldArr.length;
+      pushCmd(arrTag.__file, cmdValue(arrTag.__file, arrTag, oldArr, newArr, 'Add element'), arrTag);
+      closeDialog();
+      return;
+    }
+    if (askType || (mode === 'compound' && !SCALAR_TYPES.has(chosenType))){
+      // containers created empty
+      if (chosenType === TAG_COMPOUND) newTag = new Tag(TAG_COMPOUND, name, []);
+      else if (chosenType === TAG_LIST) newTag = new Tag(TAG_LIST, name, { itemType: TAG_END, items: [] });
+      else if (chosenType === TAG_BYTE_ARRAY) newTag = new Tag(TAG_BYTE_ARRAY, name, new Uint8Array(0));
+      else if (chosenType === TAG_INT_ARRAY) newTag = new Tag(TAG_INT_ARRAY, name, new Int32Array(0));
+      else if (chosenType === TAG_LONG_ARRAY) newTag = new Tag(TAG_LONG_ARRAY, name, new BigInt64Array(0));
+      else {
+        const res = parseScalar(chosenType, valueText || defaultScalarText(chosenType));
+        if (!res.ok){ errEl.textContent = res.msg; return; }
+        newTag = new Tag(chosenType, name, res.value);
+      }
+    } else if (mode === 'list' && !SCALAR_TYPES.has(fixedType)){
+      // list of compounds/lists/arrays: new element starts empty
+      newTag = new Tag(fixedType, '', makeEmptyValue(fixedType));
+    } else {
+      // scalar element (named when added to a compound)
+      const t = fixedType != null ? fixedType : chosenType;
+      const res = parseScalar(t, valueText || defaultScalarText(t));
+      if (!res.ok){ errEl.textContent = res.msg; return; }
+      newTag = new Tag(t, nameVisible ? name : '', res.value);
+    }
+    const file = mode === 'compound' ? parentTag.__file : listTag.__file;
+    const wasEmpty = mode === 'list' && listTag.value.itemType === TAG_END;
+    const idx = mode === 'compound' ? parentTag.value.length : listTag.value.items.length;
+    const cmd = cmdInsert(file, parentTag || listTag, idx, newTag, wasEmpty, 'Add tag');
+    cmd.redo();
+    state.selectedKey = 't' + newTag.id;
+    pushCmd(file, cmd, newTag);
+    closeDialog();
+    if (mode === 'list' || (parentTag && !SCALAR_TYPES.has(newTag.type) && !(newTag.meta && newTag.meta.chunk))){
+      state.expanded.add('t' + (parentTag || listTag).id);
+    }
+  }
+}
+function makeEmptyValue(type){
+  switch (type){
+    case TAG_COMPOUND: return [];
+    case TAG_LIST: return { itemType: TAG_END, items: [] };
+    case TAG_BYTE_ARRAY: return new Uint8Array(0);
+    case TAG_INT_ARRAY: return new Int32Array(0);
+    case TAG_LONG_ARRAY: return new BigInt64Array(0);
+    default: return null;
+  }
+}
+function defaultScalarText(type){
+  switch (type){
+    case TAG_BYTE: return '0';
+    case TAG_SHORT: return '0';
+    case TAG_INT: return '0';
+    case TAG_LONG: return '0';
+    case TAG_FLOAT: return '0.0';
+    case TAG_DOUBLE: return '0.0';
+    case TAG_STRING: return '';
+    default: return '';
+  }
+}
+
+/* ================================================================
+ *  Open / save flows
+ * ================================================================ */
+const fileInput = document.getElementById('fileinput');
+fileInput.addEventListener('change', async () => {
+  for (const f of fileInput.files) await openLocalFile(f);
+  fileInput.value = '';
+});
+/* Add File: put files from disk into the selected archive */
+const addFileInput = document.getElementById('addfileinput');
+addFileInput.addEventListener('change', async () => {
+  const files = Array.from(addFileInput.files || []);
+  addFileInput.value = '';
+  if (!files.length) return;
+  const file = zipTargetFile();
+  if (!file){ status('Open a .jar or .zip archive first, then select it'); return; }
+  let added = 0;
+  for (const fh of files){
+    try {
+      const bytes = new Uint8Array(await fh.arrayBuffer());
+      const name = entryPrefixFor(file) + zipUniqueEntryName(file.zip, fh.name);
+      zipAddEntry(file, name, bytes, 'Add file ' + name);
+      added++;
+    } catch (err){ status(`Could not add ${fh.name}: ${err.message || err}`); }
+  }
+  if (added) status(`Added ${added} file${added > 1 ? 's' : ''} to ${file.name} \u2014 use Save to write the archive`);
+});
+
+const TEXT_EXTENSIONS = ['.snbt'];
+const CODE_TEXT_EXTS = ['.txt', '.text', '.json', '.jsonc', '.mcmeta', '.mcfunction', '.toml',
+  '.yaml', '.yml', '.properties', '.cfg', '.conf', '.lang', '.md', '.csv', '.log',
+  '.version', '.mf', '.accesswidener', '.xml', '.html', '.css', '.js', '.ini'];
+function extOf(name){
+  const i = name.lastIndexOf('.');
+  return i < 0 ? '' : name.slice(i).toLowerCase();
+}
+function looksLikeText(bytes){
+  const n = Math.min(bytes.length, 1024);
+  if (!n) return false;
+  let printable = 0;
+  for (let i = 0; i < n; i++){
+    const b = bytes[i];
+    if (b === 9 || b === 10 || b === 13 || (b >= 32 && b < 127) || b >= 128) printable++;
+  }
+  return printable / n >= 0.9;
+}
+function looksLikeSnbtText(bytes){
+  if (!looksLikeText(bytes)) return false;
+  const head = bytes.subarray(0, Math.min(bytes.length, 1024));
+  const s = new TextDecoder('utf-8', { fatal: false }).decode(head);
+  return /[\{\[]/.test(s) && /[:]/.test(s) || /^\s*(#|\/\/)/.test(s);
+}
+
+async function openLocalFile(fileHandle){
+  const bytes = new Uint8Array(await fileHandle.arrayBuffer());
+  await openBytes(fileHandle.name, bytes);
+}
+/* workspace document for a text/code file opened from disk */
+function openCodeModel(name, bytes){
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes).replace(/^\uFEFF/, '');
+  const f = makeFileModel(name, 'code', null, 'code', null, bytes.length);
+  f.code = { text };
+  status(`Opened ${name} (code \u2014 double-click to edit)`);
+  render();
+  openStandaloneCodeEditor(f);
+}
+/* workspace document for an image file opened from disk */
+function openImageModel(name, bytes){
+  const f = makeFileModel(name, 'image', null, 'image', null, bytes.length);
+  f.image = { bytes, origBytes: bytes, edited: false };
+  status(`Opened ${name} (image \u2014 double-click to edit)`);
+  render();
+  openStandaloneImageEditor(f);
+}
+async function openBytes(name, bytes){
+  if (!bytes.length){ status(`${name}: empty file`); return; }
+  const ext = extOf(name);
+  status(`Opening ${name}\u2026`, true);
+  try {
+    if (ext === '.mca' || ext === '.mcr'){
+      const region = makeRegionModel(name, bytes);
+      makeFileModel(name, 'region', null, 'raw', region, bytes.length);
+    } else if (ext === '.jar' || ext === '.zip'){
+      const zip = makeZipModel(name, bytes);
+      const f = makeFileModel(name, 'zip', null, 'zip', null, bytes.length);
+      f.zip = zip;
+    } else {
+      let comp = detectCompression(bytes);
+      if (comp === 'raw' && !isKnownBinaryExt(ext) && (ZIP_IMAGE_EXTS.includes(ext) || imageMagic(bytes))){
+        await openImageModel(name, bytes);
+        return;
+      }
+      if (comp === 'raw' && TEXT_EXTENSIONS.includes(ext)){
+        const text = new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
+        const root = parseSnbt(text);
+        makeFileModel(name, 'single', root, 'snbt', null, bytes.length);
+        status(`Opened ${name} (SNBT)`);
+        render();
+        return;
+      }
+      if (comp === 'raw' && (CODE_TEXT_EXTS.includes(ext) || (!isKnownBinaryExt(ext) && looksLikeText(bytes)))){
+        await openCodeModel(name, bytes);
+        return;
+      }
+      let payload = bytes;
+      if (comp !== 'raw') payload = await decompressBytes(comp, bytes);
+      let root;
+      try {
+        root = parseNbt(payload);
+      } catch (err){
+        if (comp === 'raw' && looksLikeSnbtText(bytes)){
+          const text = new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
+          root = parseSnbt(text);
+          comp = 'snbt';
+        } else throw err;
+      }
+      makeFileModel(name, 'single', root, comp, null, bytes.length);
+    }
+    status(`Opened ${name}`);
+    render();
+  } catch (err){
+    render();
+    openErrorDialog(name, err);
+  }
+}
+function isKnownBinaryExt(ext){
+  return ['.nbt', '.dat', '.dat_old', '.schem', '.schematic', '.litematic', '.mcstructure', '.mca', '.mcr'].includes(ext);
+}
+function openErrorDialog(name, err){
+  const d = openDialog('Could not open file', `
+    <p style="margin-top:0"><b>${escapeHtml(name)}</b></p>
+    <p>The file could not be parsed as NBT or SNBT.</p>
+    <p class="err-text">${escapeHtml(String(err.message || err))}</p>
+    <p style="color:#6e6e6e;font-size:12px">Supported: .nbt .dat .schem .schematic .litematic .snbt .mca .mcr,
+    .jar / .zip archives, code and text files (.json .mcfunction .toml .properties .txt \u2026),
+    images (.png .jpg .gif .webp .bmp), gzip / zlib / raw. Bedrock little-endian files are not supported.</p>`);
+  addDialogButton(d.querySelector('#dialog-foot'), 'OK', 'primary', closeDialog);
+  status(`Failed to open ${name}`);
+}
+
+/* drag & drop */
+const dropOverlay = document.getElementById('drop-overlay');
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; dropOverlay.style.display = 'flex'; });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0){ dragDepth = 0; dropOverlay.style.display = 'none'; } });
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dragDepth = 0; dropOverlay.style.display = 'none';
+  const files = Array.from(e.dataTransfer.files || []);
+  for (const f of files) await openLocalFile(f);
+});
+
+/* --------- save --------- */
+async function buildSaveBlob(file){
+  if (file.kind === 'zip'){
+    const { bytes, saved } = await serializeZipFile(file);
+    return { blob: new Blob([bytes], { type: 'application/octet-stream' }), name: file.name, saved };
+  }
+  if (file.kind === 'region'){
+    const bytes = await serializeRegion(file.region);
+    return { blob: new Blob([bytes], { type: 'application/octet-stream' }), name: file.name };
+  }
+  if (file.kind === 'code'){
+    return { blob: new Blob([file.code.text], { type: 'text/plain;charset=utf-8' }), name: file.name };
+  }
+  if (file.kind === 'image'){
+    if (file.image.edited){
+      let name = file.name;
+      if (extOf(name) !== '.png') name = name.slice(0, -extOf(name).length) + '.png';
+      return { blob: new Blob([file.image.bytes], { type: 'image/png' }), name };
+    }
+    return { blob: new Blob([file.image.origBytes], { type: 'application/octet-stream' }), name: file.name };
+  }
+  if (file.comp === 'snbt'){
+    const text = snbtDocument(file.root);
+    return { blob: new Blob([text], { type: 'text/plain;charset=utf-8' }), name: file.name };
+  }
+  let bin = serializeNbt(file.root);
+  if (file.comp === 'gzip') bin = await compressBytes('gzip', bin);
+  else if (file.comp === 'zlib') bin = await compressBytes('zlib', bin);
+  return { blob: new Blob([bin], { type: 'application/octet-stream' }), name: file.name };
+}
+function downloadBlob(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+async function saveFile(file){
+  if (!file) return;
+  try {
+    status(`Saving ${file.name}\u2026`, true);
+    const res = await buildSaveBlob(file);
+    downloadBlob(res.blob, res.name);
+    if (res.saved) res.saved.forEach(f => { f.modified = false; }); // entry trees folded into the archive
+    file.modified = false;
+    render();
+    status(`Saved ${res.name}`);
+  } catch (err){
+    const d = openDialog('Save failed', `<p class="err-text">${escapeHtml(String(err.message || err))}</p>`);
+    addDialogButton(d.querySelector('#dialog-foot'), 'OK', 'primary', closeDialog);
+    status(`Could not save ${file.name}`);
+  }
+}
+function saveCurrent(){ saveFile(currentFile()); }
+function saveAll(){
+  const targets = state.files.filter(f => f.modified);
+  if (!targets.length){ status('Nothing to save'); return; }
+  (async () => { for (const f of targets) await saveFile(f); })();
+}
+function openSaveAsDialog(target){
+  const file = target || currentFile();
+  if (!file) return;
+  const formats = file.kind === 'zip'
+    ? [['jar', 'Jar archive (.jar)'], ['zip', 'Zip archive (.zip)']]
+    : file.kind === 'region'
+    ? [['mca', 'Anvil region (.mca)']]
+    : file.kind === 'code'
+    ? [['keep', 'Text / code (keep extension)']]
+    : file.kind === 'image'
+    ? [['png', 'PNG image (.png)']]
+    : [['nbt-gz', 'Compressed NBT (.nbt, gzip)'], ['nbt', 'Uncompressed NBT (.nbt)'], ['snbt', 'SNBT text (.snbt)']];
+  const d = openDialog('Save As', `
+    <label>File name</label>
+    <input type="text" id="saveas-name" value="${escapeHtml(suggestSaveAsName(file))}">
+    <label>Format</label>
+    <select id="saveas-fmt">${formats.map(([v, l], i) => `<option value="${v}"${i === 0 ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <div class="err-text" id="saveas-err"></div>`);
+  const foot = d.querySelector('#dialog-foot');
+  addDialogButton(foot, 'Cancel', '', closeDialog);
+  addDialogButton(foot, 'Save', 'primary', () => {
+    const name = d.querySelector('#saveas-name').value.trim();
+    const fmt = d.querySelector('#saveas-fmt').value;
+    const errEl = d.querySelector('#saveas-err');
+    if (!name){ errEl.textContent = 'File name must not be empty'; return; }
+    if (file.kind === 'zip' && !/\.(jar|zip)$/i.test(name)){
+      name += '.' + fmt;
+      d.querySelector('#saveas-name').value = name;
+    }
+    if (file.kind === 'image' && !/\.png$/i.test(name)){
+      name += '.png';
+      d.querySelector('#saveas-name').value = name;
+    }
+    closeDialog();
+    saveFileAs(file, name, fmt);
+  });
+  const nameInput = d.querySelector('#saveas-name');
+  nameInput.focus();
+  nameInput.select();
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); foot.querySelector('.primary').click(); } });
+}
+function suggestSaveAsName(file){
+  if (file.kind === 'zip') return file.name; // keep the .jar / .zip extension
+  if (file.kind === 'code') return file.name;
+  if (file.kind === 'image'){
+    if (file.image.edited && extOf(file.name) !== '.png') return file.name.slice(0, -extOf(file.name).length) + '.png';
+    return file.name;
+  }
+  const base = file.name.replace(/\.[^.]+$/, '');
+  if (file.kind === 'region') return base + '.mca';
+  return base + '.nbt';
+}
+async function saveFileAs(file, name, fmt){
+  const prevName = file.name, prevComp = file.comp;
+  try {
+    file.name = name;
+    if (file.kind !== 'region' && file.kind !== 'zip' && file.kind !== 'code' && file.kind !== 'image'){
+      if (fmt === 'snbt') file.comp = 'snbt';
+      else if (fmt === 'nbt') file.comp = 'raw';
+      else file.comp = 'gzip';
+    }
+    await saveFile(file);
+  } finally {
+    if (file.modified){ file.name = prevName; file.comp = prevComp; }
+  }
+}
+
+/* --------- close --------- */
+function closeFile(file){
+  if (!file) return;
+  const doClose = () => {
+    state.files = state.files.filter(f => f !== file);
+    if (file.root) clearParents(file.root);
+    if (file.chunkNodes) file.chunkNodes.forEach(n => n && clearParents(n));
+    state.expanded = new Set([...state.expanded].filter(k => !k.startsWith('f' + file.id)));
+    if (state.selectedKey && !visibleRows().some(r => r.key === state.selectedKey)) state.selectedKey = null;
+    render();
+    status(`Closed ${file.name}`);
+  };
+  if (file.modified){
+    confirmDialog('Close without saving?', `<p><b>${escapeHtml(file.name)}</b> has unsaved changes. Close anyway?</p>`, doClose);
+  } else doClose();
+}
+function closeAllFiles(){
+  const doClose = () => {
+    state.files = [];
+    state.expanded.clear();
+    state.selectedKey = null;
+    render();
+    status('Closed all files');
+  };
+  if (anyModified()){
+    confirmDialog('Close all files?', '<p>Some files have unsaved changes. Close all anyway?</p>', doClose);
+  } else doClose();
+}
+function clearParents(tag){
+  tag.__parent = null; tag.__file = null;
+  if (tag.type === TAG_COMPOUND) tag.value.forEach(clearParents);
+  else if (tag.type === TAG_LIST) tag.value.items.forEach(clearParents);
+}
+function confirmDialog(title, html, onOk){
+  const d = openDialog(title, html);
+  const foot = d.querySelector('#dialog-foot');
+  addDialogButton(foot, 'Cancel', '', closeDialog);
+  addDialogButton(foot, 'Close without saving', '', () => { closeDialog(); onOk(); });
+}
+
+/* --------- copy SNBT --------- */
+function copySnbtSelected(){
+  const row = selectedRow();
+  if (!row) return;
+  let text;
+  if (row.kind === 'file'){
+    text = snbtDocument(row.node.fileRef.root);
+  } else if (row.kind === 'elem'){
+    const { arr, i } = row.node.elemRef;
+    const v = arr.value[i];
+    text = String(arr.type === TAG_LONG_ARRAY ? `${v}L` : arr.type === TAG_BYTE_ARRAY ? `${v > 127 ? v - 256 : v}b` : v);
+  } else {
+    const tag = row.node;
+    const named = new Tag(tag.type, tag.name, tag.value);
+    text = snbtDocument(named, { multiline: true });
+  }
+  copyText(text).then(ok => status(ok ? 'SNBT copied to clipboard' : 'Copy failed (clipboard unavailable)'));
+}
+function copyText(text){
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    return navigator.clipboard.writeText(text).then(() => true, () => fallbackCopy(text));
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+/* ================================================================
+ *  Init
+ * ================================================================ */
+buildMenubar();
+buildToolbar();
+render();
+window.addEventListener('beforeunload', (e) => {
+  if (anyModified()){ e.preventDefault(); e.returnValue = ''; }
+});
+document.getElementById('welcome-open').addEventListener('click', () => fileInput.click());
+
+/* --------- automation / debug hooks (inert for normal use) --------- */
+window.__MDT_DEBUG = {
+  async open(name, b64){
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    await openBytes(name, bytes);
+    return { files: state.files.length, error: null };
+  },
+  rows(){
+    return visibleRows().map(r => ({
+      key: r.key, depth: r.depth, kind: r.kind,
+      label: (treeEl.querySelector(`.row[data-key="${CSS.escape(r.key)}"] .name`) || {}).textContent || '',
+      value: (treeEl.querySelector(`.row[data-key="${CSS.escape(r.key)}"] .val`) || {}).textContent || ''
+    }));
+  },
+  state(){ return { files: state.files.map(f => ({ name: f.name, kind: f.kind, comp: f.comp, modified: f.modified,
+    zipEntry: f.zipEntryRef ? { jar: f.zipEntryRef.jarFile.name, entry: f.zipEntryRef.entryName } : null })), selected: state.selectedKey }; },
+  select(key){ state.selectedKey = key; render(); },
+  set(key, text){
+    const row = visibleRows().find(r => r.key === key);
+    if (!row) return false;
+    let host, file;
+    if (row.kind === 'elem') { host = row.node.elemRef; file = host.arr.__file; }
+    else { host = row.node; file = host.__file; }
+    const res = parseScalar(row.kind === 'elem' ? elemScalarType(host.arr) : host.type, text);
+    if (!res.ok) return res;
+    state.selectedKey = key;
+    if (row.kind === 'elem'){
+      const { arr, i } = row.node.elemRef;
+      const oldArr = arr.value;
+      const newArr = new oldArr.constructor(oldArr);
+      newArr[i] = res.value;
+      const cmd = cmdValue(file, arr, oldArr, newArr, 'Edit element');
+      cmd.redo();
+      pushCmd(file, cmd, arr);
+    } else {
+      const cmd = cmdValue(file, host, host.value, res.value, 'Edit value');
+      cmd.redo();
+      pushCmd(file, cmd, host);
+    }
+    return true;
+  },
+  undo: () => doUndo(),
+  redo: () => doRedo(),
+  async exportFile(idx){
+    const file = state.files[idx || 0];
+    const { blob } = await buildSaveBlob(file);
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return btoa(s);
+  },
+  findTag(fileIdx, path){
+    let tag = state.files[fileIdx || 0].root;
+    for (const p of path) tag = (typeof p === 'number') ? tag.value.items[p] : tag.value.find(t => t.name === p);
+    return tag ? { type: tag.type, name: tag.name, id: tag.id } : null;
+  },
+  snbtOf(fileIdx){ return snbtDocument(state.files[fileIdx || 0].root); },
+  parseSnbtText(t){ const tag = parseSnbt(t); return snbtDocument(tag); },
+  zipEntries(fileIdx){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return null;
+    return f.zip.entries.map((e, i) => ({ i, name: e.name, kind: zipEntryKind(e.name), usize: e.usize,
+      method: e.method, edited: !!f.zip.overrides[e.name],
+      key: 'z' + f.id + '_' + i }));
+  },
+  async zipEntryText(fileIdx, entryName){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return null;
+    const entry = f.zip.entries.find(e => e.name === entryName);
+    if (!entry) return null;
+    const bytes = Object.prototype.hasOwnProperty.call(f.zip.overrides, entryName)
+      ? f.zip.overrides[entryName] : await zipExtract(f.zip, entry);
+    return new TextDecoder('utf-8').decode(bytes);
+  },
+  zipModified(fileIdx){ const f = state.files[fileIdx || 0]; return f ? f.modified : null; },
+  addFile(fileIdx, name, b64){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return null;
+    const bytes = b64ToBytes(b64);
+    const idx = zipAddEntry(f, zipUniqueEntryName(f.zip, name), bytes, 'Add file ' + name);
+    return { idx, key: 'z' + f.id + '_' + idx };
+  },
+  addCode(fileIdx, name, typeId){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return null;
+    const t = codeTypeById(typeId || 'json');
+    const full = name.toLowerCase().endsWith(t.ext) ? name : name + t.ext;
+    const bytes = new TextEncoder().encode(t.tpl);
+    const idx = zipAddEntry(f, zipUniqueEntryName(f.zip, full), bytes, 'Add ' + full);
+    return { idx, key: 'z' + f.id + '_' + idx };
+  },
+  async zipEntryBytes(fileIdx, entryName){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return null;
+    const entry = zipFindEntry(f.zip, entryName);
+    if (!entry) return null;
+    const bytes = hasOwnKey(f.zip.overrides, entryName) ? f.zip.overrides[entryName] : await zipExtract(f.zip, entry);
+    return bytesToB64(bytes);
+  },
+  zipRename(fileIdx, entryName, newName){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return false;
+    const entry = zipFindEntry(f.zip, entryName);
+    if (!entry || !newName || zipFindEntry(f.zip, newName)) return false;
+    const cmd = cmdZipRename(f, entry, newName, 'Rename ' + entryName);
+    cmd.redo();
+    pushCmd(f, cmd);
+    return true;
+  },
+  renameFile(fileIdx, newName){
+    const f = state.files[fileIdx || 0];
+    if (!f || !newName || state.files.some(x => x !== f && x.name === newName)) return false;
+    const old = f.name;
+    const cmd = { label: 'Rename ' + old, undo(){ f.name = old; }, redo(){ f.name = newName; } };
+    cmd.redo();
+    pushCmd(f, cmd);
+    return true;
+  },
+  codeLang(name){ return codeLangFor(name); },
+  openCodeEntry(fileIdx, entryName){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return false;
+    const idx = f.zip.entries.findIndex(e => e.name === entryName);
+    if (idx < 0) return false;
+    openZipCodeEditor({ file: f, idx, entry: f.zip.entries[idx] });
+    return true;
+  },
+  openImageEntry(fileIdx, entryName){
+    const f = state.files[fileIdx || 0];
+    if (!f || f.kind !== 'zip') return false;
+    const idx = f.zip.entries.findIndex(e => e.name === entryName);
+    if (idx < 0) return false;
+    openZipImageEditor({ file: f, idx, entry: f.zip.entries[idx] });
+    return true;
+  },
+  editorInfo(){
+    const ta = document.querySelector('#code-edit');
+    if (!ta) return null;
+    const pre = document.querySelector('#code-hl');
+    const classes = pre ? [...new Set(Array.from(pre.querySelectorAll('[class]')).map(el => el.className).filter(Boolean))] : [];
+    return { lang: ta.dataset.lang, len: ta.value.length,
+      highlighted: !!pre && pre.style.display !== 'none', classes };
+  },
+  imageInfo(){
+    const c = document.querySelector('#img-canvas');
+    if (!c) return null;
+    return { w: c.width, h: c.height, cssW: c.style.width,
+      tools: document.querySelectorAll('#img-tools .tool-btn').length };
+  }
+};
+
+</script>
+</body>
+</html>
